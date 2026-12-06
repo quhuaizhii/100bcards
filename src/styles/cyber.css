@@ -2220,6 +2220,59 @@ dialog.cyber-wide-dialog {
   animation: petSquish 0.36s cubic-bezier(0.2, 1.4, 0.4, 1);
 }
 
+.cyber-pet-stage.pet-vandalizing .cyber-pet-img {
+  animation: petPunchKick 0.28s linear 4;
+}
+
+.cyber-pet-stage.pet-hidden {
+  width: 272px;
+}
+
+.cyber-pet-stage.pet-hidden .cyber-pet-avatar-wrap {
+  width: 248px;
+  height: 192px;
+}
+
+.cyber-pet-stage.pet-hidden .cyber-pet-img {
+  width: 240px;
+  height: 184px;
+  border-radius: 16px;
+  object-fit: cover;
+  border: 2.5px solid #ffe27a;
+  box-shadow: 0 0 24px rgba(255, 206, 84, 0.72), 0 10px 24px -10px rgba(42, 28, 16, 0.55);
+}
+
+/* 被三小只捣乱破坏的界面元素（走后自动移除类并恢复原样） */
+.pet-vandal-eaten {
+  opacity: 0.14 !important;
+  transform: scale(0.32) rotate(-14deg) !important;
+  filter: grayscale(0.9) !important;
+  transition: transform 0.35s cubic-bezier(0.3, 1.4, 0.4, 1), opacity 0.35s ease !important;
+}
+
+.pet-vandal-kicked {
+  transform: rotate(var(--kick-deg, 15deg)) translate(var(--kick-x, 7px), var(--kick-y, -5px)) !important;
+  outline: 2px dashed rgba(196, 56, 48, 0.75) !important;
+  outline-offset: 2px;
+  transition: transform 0.25s cubic-bezier(0.2, 1.5, 0.35, 1) !important;
+}
+
+.pet-vandal-stamp {
+  position: fixed;
+  z-index: 9400;
+  font-size: 20px;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+  animation: petSquish 0.35s ease-out;
+}
+
+@keyframes petPunchKick {
+  0%, 100% { transform: translate(0, 0) rotate(0deg) scale(1); }
+  25% { transform: translate(12px, -6px) rotate(14deg) scale(1.1); }
+  50% { transform: translate(-10px, 4px) rotate(-14deg) scale(0.95); }
+  75% { transform: translate(10px, 2px) rotate(10deg) scale(1.08); }
+}
+
 .cyber-pet-fx {
   position: absolute;
   left: 50%;
