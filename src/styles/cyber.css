@@ -4505,6 +4505,29 @@ dialog.cyber-wide-dialog {
   width: 100%;
   max-width: 100%;
 }
+.tray-row-line > .tray-shell-apex {
+  justify-self: center;
+}
+.home-foot .foot-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.github-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  height: 44px;
+  text-decoration: none;
+  color: inherit;
+}
+.github-link svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
 .tray-row-line::after {
   content: '';
   display: block;
@@ -4764,8 +4787,18 @@ dialog.cyber-wide-dialog {
 
 @media (max-width: 560px) {
   .tray-row-line {
-    grid-template-columns: 48px minmax(0, 1fr) 8px;
+    grid-template-columns: 48px minmax(0, 1fr) 48px;
     gap: 4px;
+  }
+  .tray-row-line > .tray-shell-apex {
+    justify-self: center;
+  }
+  .github-link {
+    padding: 0 9px;
+    gap: 0;
+  }
+  .github-link span {
+    display: none;
   }
   .tray-quick-pill {
     min-width: 46px;

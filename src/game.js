@@ -5602,7 +5602,13 @@ async function advanceResult(direction=-1){
     resetCardSwipe();
     cardStage.classList.remove('advancing');
     if(screen==='result'){
-      if(revealQueue.length)renderPerson(revealQueue.shift(),'home',true);
+      if(typeof fanResumeHook==='function'){
+        const resume=fanResumeHook;
+        fanResumeHook=null;
+        endCeremony();
+        show('home');
+        resume();
+      }else if(revealQueue.length)renderPerson(revealQueue.shift(),'home',true);
       else prepareNext();
     }
   }
@@ -5648,6 +5654,14 @@ byId('againButton').addEventListener('click',()=>advanceResult());
 }
 byId('resultBack').addEventListener('click',()=>{
   sfx('nav');
+  if(typeof fanResumeHook==='function'){
+    const resume=fanResumeHook;
+    fanResumeHook=null;
+    endCeremony();
+    show('home');
+    resume();
+    return;
+  }
   if(resultSource==='furnace'){show('home');cyberController?.openFurnacePanel?.();}
   else if(resultSource==='binder'){showBinder();}
   else{prepareNext();}
@@ -6038,6 +6052,7 @@ function renderTray(){
   renderPile();kickMini();
 }
 let fanOpenRunning=false;
+let fanResumeHook=null;
 function openRandomRowPacks(rowKind,targetCount){
   if(navigationLocked()||fanOpenRunning)return;
   const poolFn=k=>rowKind==='apex'?isPreciousPack(k):!isPreciousPack(k);
@@ -6127,10 +6142,13 @@ function openRandomRowPacks(rowKind,targetCount){
     }).join('')}</div>`;
   }).join('');
 
+  // 注：前端不展示技术参数说明，仅保留在此注释中：
+  // 5包总时长系数 0.66×、10包总时长系数 0.44×，单包耗时严格单调递减；
+  // 开出 SR 及以上时切入原版卡片揭示特效（时长不计入 0.66/0.44 基准时长），
+  // 其中 SSR / UR 停留在原版卡片鉴赏界面，点击「下一包」后继续拆剩余卡包。
   overlay.innerHTML=`
     <div class="fan-open-head">
       <strong id="fanOpenStatus">🎴 ${rowKind==='apex'?'珍贵卡包':'基础卡包'} ${packRuns.length} 连折扇展开中…</strong>
-      <small>加速系数 ${speedFactor}× · 单调递减连续撕包</small>
     </div>
     <div class="fan-rows-wrap">${rowsHtml}</div>
     <div class="fan-open-actions" id="fanOpenActions"></div>
@@ -6149,6 +6167,7 @@ function openRandomRowPacks(rowKind,targetCount){
   const timers=[];
   const cleanupOverlay=()=>{
     timers.forEach(clearTimeout);
+    fanResumeHook=null;
     mountedCanvases.forEach(cv=>unmountMiniPack(cv));
     overlay.remove();
     fanOpenRunning=false;
@@ -6195,53 +6214,11 @@ function openRandomRowPacks(rowKind,targetCount){
     },40+idx*fanStep));
   });
 
-  // 2. 折扇展平后，按严格单调递减时长依次撕包；开出 SR/SSR/UR 时额外插入原版高稀有度特效（不计入 0.66/0.44 基准时长）
-  let cursorMs=40+items.length*fanStep+280;
-  items.forEach((el,idx)=>{
-    const run=packRuns[idx];
-    const dur=stepDurations[idx];
-    const tier=run.best.person.tier;
-    // SR/SSR/UR 额外高稀有度演出时长（独立于 0.66/0.44 之外）
-    const extraRareMs=tier===4?1550:tier===3?920:tier===2?540:0;
-    timers.push(setTimeout(()=>{
-      const statusEl=document.getElementById('fanOpenStatus');
-      if(statusEl)statusEl.textContent=`✨ 正在开启第 ${idx+1} / ${packRuns.length} 包（${run.packName}）…`;
-      el.classList.add('is-opening');
-      sfx('tear');
-      const rect=el.getBoundingClientRect();
-      const cx=rect.x+rect.width/2,cy=rect.y+rect.height/2;
-      timers.push(setTimeout(()=>{
-        el.classList.remove('is-opening');
-        el.classList.add('is-revealed');
-        const pCv=el.querySelector('canvas[data-fan-portrait]');
-        if(pCv)portrait(pCv,run.best.person);
-        if(tier>=2){
-          // 播放原版 SR/SSR/UR 专属高稀有度粒子潮、闪屏、UR 全屏终极开屏
-          floatDots(cx,cy,tier,tier===4?76:tier===3?52:32,tier===4?150:tier===3?118:86);
-          sfx('reveal',tier);
-          const fl=byId('flash');
-          if(fl&&tier>=3){fl.classList.remove('go');void fl.offsetWidth;fl.classList.add('go');}
-          if(tier===4){
-            const sp=byId('urSplash'),ry=byId('rays');
-            if(sp){sp.classList.remove('go');void sp.offsetWidth;sp.classList.add('go');}
-            if(ry){ry.classList.remove('go');void ry.offsetWidth;ry.classList.add('go');}
-          }
-          const callout=document.createElement('div');
-          callout.className=`fan-rare-callout tier-${tier}`;
-          callout.textContent=`✨ [${RARITIES[tier].key}] ${nameOf(run.best.person)}！`;
-          overlay.appendChild(callout);
-          setTimeout(()=>callout.remove(),tier===4?1400:tier===3?860:520);
-        }else{
-          floatDots(cx,cy,tier,14,46);
-          sfx('reveal',tier);
-        }
-      },Math.min(240,Math.round(dur*0.48))));
-    },cursorMs));
-    cursorMs+=dur+extraRareMs;
-  });
-
-  // 3. 全部开完亮出操作栏
-  timers.push(setTimeout(()=>{
+  // 2. 折扇展平后，按严格单调递减时长依次撕包：
+  //    - N/R：留在扇面快拆（严格计入 0.66× / 0.44× 总时长）
+  //    - SR：切入原版卡片揭示特效与时长（不计入基准时长），原版演出结束后自动回到扇面继续
+  //    - SSR/UR：切入原版卡片揭示与鉴赏界面（不计入基准时长），等待用户点击「下一包」后继续
+  const finishFanOpen=()=>{
     const statusEl=document.getElementById('fanOpenStatus');
     if(statusEl)statusEl.textContent=`🎉 ${packRuns.length} 连开包完成（共获得 ${allResults.length} 张档案）！`;
     const actionsEl=document.getElementById('fanOpenActions');
@@ -6251,7 +6228,71 @@ function openRandomRowPacks(rowKind,targetCount){
         <button type="button" class="arc-btn primary" data-fan-close>✓ 完成返回</button>
       `;
     }
-  },cursorMs+140));
+  };
+
+  const openPackAt=idx=>{
+    if(!overlay.isConnected)return;
+    if(idx>=items.length){
+      timers.push(setTimeout(finishFanOpen,140));
+      return;
+    }
+    const el=items[idx];
+    const run=packRuns[idx];
+    const dur=stepDurations[idx];
+    const tier=run.best.person.tier;
+    const statusEl=document.getElementById('fanOpenStatus');
+    if(statusEl)statusEl.textContent=`✨ 正在开启第 ${idx+1} / ${packRuns.length} 包（${run.packName}）…`;
+    el.classList.add('is-opening');
+    sfx('tear');
+    const rect=el.getBoundingClientRect();
+    const cx=rect.x+rect.width/2,cy=rect.y+rect.height/2;
+    const tearMs=Math.min(240,Math.round(dur*0.48));
+    timers.push(setTimeout(()=>{
+      if(!overlay.isConnected)return;
+      el.classList.remove('is-opening');
+      el.classList.add('is-revealed');
+      const pCv=el.querySelector('canvas[data-fan-portrait]');
+      if(pCv)portrait(pCv,run.best.person);
+      if(tier>=2){
+        // 暂隐折扇舞台，播放原版 SR/SSR/UR 开包动画与时长（不计入 0.66/0.44 基准时长）
+        overlay.hidden=true;
+        overlay.style.display='none';
+        revealQueue=[];
+        revealTotal=1;
+        renderPerson(run.best.person,'home',true);
+        let resumed=false;
+        let autoSrTimer=0;
+        const resumeNext=()=>{
+          if(resumed)return;
+          resumed=true;
+          if(autoSrTimer)clearTimeout(autoSrTimer);
+          fanResumeHook=null;
+          if(!overlay.isConnected)return;
+          overlay.hidden=false;
+          overlay.style.display='';
+          timers.push(setTimeout(()=>openPackAt(idx+1),180));
+        };
+        fanResumeHook=resumeNext;
+        // SR 自动在原版动画（REVEAL_DONE[2]=2600ms + 800ms 停顿）结束后继续，也可点「下一包」提前继续；
+        // SSR / UR 停留在原版卡片鉴赏界面，等待点击「下一包」后继续拆剩余卡包。
+        if(tier===2){
+          autoSrTimer=setTimeout(()=>{
+            if(resumed)return;
+            endCeremony();
+            show('home');
+            resumeNext();
+          },(REVEAL_DONE[2]||2600)+800);
+          timers.push(autoSrTimer);
+        }
+      }else{
+        floatDots(cx,cy,tier,14,46);
+        sfx('reveal',tier);
+        timers.push(setTimeout(()=>openPackAt(idx+1),Math.max(40,dur-tearMs)));
+      }
+    },tearMs));
+  };
+
+  timers.push(setTimeout(()=>openPackAt(0),40+items.length*fanStep+280));
 }
 trayWrap.addEventListener('click',event=>{
   const qBtn=event.target.closest('[data-row-random-open]');
