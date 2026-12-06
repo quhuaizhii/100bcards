@@ -4399,3 +4399,147 @@ dialog.cyber-wide-dialog {
     rgba(255, 255, 255, 0) 72%
   );
 }
+
+/* ===== 弹窗去丑滚动条 + 完整四圆角美化 ===== */
+#dialog[open] {
+  border-radius: 18px !important;
+  overflow: hidden !important;
+  display: flex;
+  flex-direction: column;
+  max-height: 90dvh;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+#dialog::-webkit-scrollbar,
+#dialog .dialog-body::-webkit-scrollbar,
+.milestone-forge-list::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+#dialog .dialog-body {
+  overflow-y: auto !important;
+  flex: 1 1 auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.milestone-forge-list {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+/* ===== 猜大小连胜暴击阶梯条（3连×4 / 6连×8） ===== */
+.dice-streak-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, #fff6df, #fde9c2);
+  border: 1px solid #d9a44b;
+  font-size: 12px;
+  color: #6b3b06;
+  flex-wrap: wrap;
+}
+.dice-streak-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.dice-streak-dot {
+  width: 22px;
+  height: 20px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 800;
+  background: rgba(150, 103, 44, 0.14);
+  color: #8c6a3f;
+  border: 1px solid rgba(150, 103, 44, 0.25);
+}
+.dice-streak-dot.hit {
+  background: linear-gradient(180deg, #f5b942, #d97706);
+  color: #fff;
+  border-color: #b45309;
+}
+.dice-streak-dot.milestone {
+  border-color: #c2410c;
+  color: #9a3412;
+}
+.dice-streak-dot.milestone.hit {
+  background: linear-gradient(180deg, #ef4444, #b91c1c);
+  color: #fff6c2;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.5);
+}
+
+/* ===== 金字塔卡包栏下移 + 左侧随机连开胶囊按钮（×5 / ×10） ===== */
+.tray-wrap.tray-pyramid {
+  margin-top: 18px !important;
+  gap: 10px !important;
+}
+.tray-row-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+}
+.tray-row-line[hidden] {
+  display: none !important;
+}
+.tray-row-quick {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 0 0 auto;
+}
+.tray-quick-pill {
+  height: 26px;
+  min-width: 58px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--arc-gold-soft, #dcbd84);
+  background: linear-gradient(180deg, #fffdf7, #f5e9ce);
+  color: #6b4010;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 3px 8px -5px rgba(72, 42, 12, 0.35);
+  transition: transform 0.14s ease, border-color 0.16s ease, background 0.16s ease;
+}
+.tray-quick-pill:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: #c98a26;
+  background: linear-gradient(180deg, #fff7df, #f5d896);
+}
+.tray-quick-pill:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+.row-open-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 6px;
+  max-height: 360px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.row-open-summary-grid::-webkit-scrollbar {
+  display: none;
+}
+@media (max-width: 560px) {
+  .tray-row-line {
+    gap: 4px;
+  }
+  .tray-quick-pill {
+    min-width: 46px;
+    height: 24px;
+    padding: 0 6px;
+    font-size: 10px;
+  }
+}

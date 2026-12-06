@@ -5956,7 +5956,7 @@ byId('marketView').addEventListener('click',event=>{
 });
 
 /* ---------- pack tray: the other packs wait in a shallow groove under the pack ---------- */
-const tray=byId('tray'),trayApex=byId('trayApex'),trayApexShell=byId('trayApexShell'),trayBaseShell=byId('trayBaseShell'),trayWrap=byId('trayWrap');
+const tray=byId('tray'),trayApex=byId('trayApex'),trayApexShell=byId('trayApexShell'),trayBaseShell=byId('trayBaseShell'),trayApexLine=byId('trayApexLine'),trayBaseLine=byId('trayBaseLine'),trayWrap=byId('trayWrap');
 
 let trayDrag=null,suppressTrayClick=false;
 tray.addEventListener('pointerdown',event=>{
@@ -6028,6 +6028,8 @@ function renderTray(){
   const apexKeys=others.filter(isPreciousPack);
   const baseKeys=others.filter(k=>!isPreciousPack(k));
   trayWrap.hidden=false;trayWrap.classList.toggle('tray-none',!others.length);
+  if(trayApexLine)trayApexLine.hidden=!apexKeys.length;
+  if(trayBaseLine)trayBaseLine.hidden=!baseKeys.length;
   if(trayApexShell)trayApexShell.hidden=!apexKeys.length;
   if(trayBaseShell)trayBaseShell.hidden=!baseKeys.length;
   const addedA=trayApex?syncTrayRow(trayApex,apexKeys):false;
@@ -6035,6 +6037,77 @@ function renderTray(){
   if(addedA||addedB)warmPackLabels(ownedPacks());
   renderPile();kickMini();
 }
+function openRandomRowPacks(rowKind,targetCount){
+  if(navigationLocked())return;
+  const poolFn=k=>rowKind==='apex'?isPreciousPack(k):!isPreciousPack(k);
+  const avail=ownedPacks().filter(k=>poolFn(k)&&(save.packs[k]||0)>0);
+  if(!avail.length)return;
+  const totalAvail=avail.reduce((s,k)=>s+(save.packs[k]||0),0);
+  const openN=Math.min(targetCount,totalAvail);
+  if(openN<=0)return;
+  const results=[];
+  const openedPackNames=new Map();
+  let maxTier=0;
+  for(let i=0;i<openN;i++){
+    const live=ownedPacks().filter(k=>poolFn(k)&&(save.packs[k]||0)>0);
+    if(!live.length)break;
+    let totalW=live.reduce((s,k)=>s+(save.packs[k]||0),0);
+    let r=Math.random()*totalW,picked=live[0];
+    for(const k of live){if((r-=(save.packs[k]||0))<0){picked=k;break;}}
+    save.packs[picked]=Math.max(0,(save.packs[picked]||0)-1);
+    if(!save.packs[picked])delete save.packs[picked];
+    const pName=packKind(picked).name;
+    openedPackNames.set(pName,(openedPackNames.get(pName)||0)+1);
+    const prevPending=save.pending;
+    save.pending={pack:picked};
+    const cardsInPack=packCards(picked);
+    for(let c=0;c<cardsInPack;c++){
+      const drawn=drawFromPack(picked,save.drama,save.level.lv);
+      const who=availableWish(drawn.person,new Set(save.wishHistory));
+      collectCard(who,drawn.queue,false);
+      gainExp(who.tier);
+      const k=personKey(who);
+      const foil=save.cyber?.foils?.[k]||null;
+      if(who.tier>maxTier)maxTier=who.tier;
+      results.push({key:k,person:loadCollectedPerson(k)||who,foil});
+    }
+    save.pending=prevPending;
+    save.opened=(save.opened||0)+1;
+  }
+  levelShown.lv=save.level.lv;levelShown.charge=save.level.charge;levelShown.tints=(save.level.tints??[]).slice();
+  storeSave();syncCurrentPack();renderTray();renderLevel();counters();
+  if(typeof cyberController!=='undefined')cyberController?.syncToolbarState?.();
+  sfx('reveal',maxTier);
+  const packSummary=[...openedPackNames.entries()].map(([n,c])=>`${n}×${c}`).join(' · ');
+  results.sort((a,b)=>(b.person.tier-a.person.tier)||((b.foil?1:0)-(a.foil?1:0))||(b.person.score-a.person.score));
+  const cardsHtml=results.map(item=>`
+    <button type="button" class="furnace-pick" data-row-open-view="${safe(item.key)}">
+      <span>${item.foil==='shatter'?'💎 ':item.foil==='cracked'?'❖ ':item.foil==='holo'?'✦ ':''}${safe(nameOf(item.person))}</span>
+      <em>${RARITIES[item.person.tier].key} · ${item.person.score}</em>
+    </button>
+  `).join('');
+  dialog.classList.add('cyber-wide-dialog');
+  openDialog(`🎲 ${rowKind==='apex'?'珍贵卡包':'基础卡包'}随机 ${openN} 连开战果`, `
+    <div class="cyber-panel">
+      <div class="cyber-id-bar"><span>消耗卡包：${safe(packSummary)}</span><b>共得 ${results.length} 张</b></div>
+      <div class="row-open-summary-grid">${cardsHtml}</div>
+    </div>
+  `);
+}
+trayWrap.addEventListener('click',event=>{
+  const qBtn=event.target.closest('[data-row-random-open]');
+  if(!qBtn)return;
+  event.stopPropagation();
+  openRandomRowPacks(qBtn.dataset.rowRandomOpen,Number(qBtn.dataset.rowCount)||5);
+});
+dialogBody.addEventListener('click',event=>{
+  const viewBtn=event.target.closest('[data-row-open-view]');
+  if(!viewBtn)return;
+  const k=viewBtn.dataset.rowOpenView;
+  dialog.close();
+  const p=loadCollectedPerson(k);
+  if(p)renderPerson(p,'home',false);
+});
 // how many of the floating pack are left, shown beside it
 function renderPile(){
   const key=save.currentPack,total=shownCount(key),chip=byId('pileCount');

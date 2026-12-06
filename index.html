@@ -99,8 +99,20 @@
     </div>
     <button type="button" class="base-batch" id="baseBatchButton" hidden>连抽</button>
     <div class="tray-wrap tray-pyramid" id="trayWrap" hidden>
-      <div class="tray-shell tray-shell-apex" id="trayApexShell" hidden><div class="tray tray-apex" id="trayApex" role="list" aria-label="珍贵卡包"></div></div>
-      <div class="tray-shell tray-shell-base" id="trayBaseShell"><div class="tray" id="tray" role="list" aria-label="基础卡包"></div></div>
+      <div class="tray-row-line" id="trayApexLine" hidden>
+        <div class="tray-row-quick" aria-label="珍贵卡包随机连开">
+          <button type="button" class="tray-quick-pill" data-row-random-open="apex" data-row-count="5" title="从珍贵卡包行随机连开 5 包">🎲 ×5</button>
+          <button type="button" class="tray-quick-pill" data-row-random-open="apex" data-row-count="10" title="从珍贵卡包行随机连开 10 包">🎲 ×10</button>
+        </div>
+        <div class="tray-shell tray-shell-apex" id="trayApexShell"><div class="tray tray-apex" id="trayApex" role="list" aria-label="珍贵卡包"></div></div>
+      </div>
+      <div class="tray-row-line" id="trayBaseLine">
+        <div class="tray-row-quick" aria-label="基础卡包随机连开">
+          <button type="button" class="tray-quick-pill" data-row-random-open="base" data-row-count="5" title="从基础卡包行随机连开 5 包">🎲 ×5</button>
+          <button type="button" class="tray-quick-pill" data-row-random-open="base" data-row-count="10" title="从基础卡包行随机连开 10 包">🎲 ×10</button>
+        </div>
+        <div class="tray-shell tray-shell-base" id="trayBaseShell"><div class="tray" id="tray" role="list" aria-label="基础卡包"></div></div>
+      </div>
     </div>
   </section>
   <section class="result" id="resultView" hidden aria-label="抽到的人生档案">

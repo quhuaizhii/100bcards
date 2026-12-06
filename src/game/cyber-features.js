@@ -100,6 +100,7 @@ export function defaultCyberState() {
       feverUntil: 0,
       wins: 0,
       losses: 0,
+      streak: 0,
       testEnergyDone: true,
     },
     breakthroughs: {},
@@ -216,6 +217,8 @@ export function normalizeCyberState(raw) {
     if (Number.isSafeInteger(w) && w >= 0) base.slot.wins = w;
     const l = Number(raw.slot.losses);
     if (Number.isSafeInteger(l) && l >= 0) base.slot.losses = l;
+    const st = Number(raw.slot.streak);
+    if (Number.isSafeInteger(st) && st >= 0) base.slot.streak = st;
     base.slot.testEnergyDone = raw.slot.testEnergyDone === true;
     if (!base.slot.testEnergyDone) {
       base.slot.energy += 200;
@@ -3457,17 +3460,33 @@ export function initCyberFeatures(api) {
     `;
 
     const dieFace = lastSlotOutcome?.roll ? DICE_FACES[lastSlotOutcome.roll] : '🎲';
+    const curStreak = Math.max(0, Math.floor(cyber.slot?.streak || 0));
+    const nextStreak = curStreak + 1;
+    const nextMult = (nextStreak >= 6 && nextStreak % 6 === 0) ? 8 : (nextStreak % 3 === 0) ? 4 : 2;
+    const winNextEnergy = energy * nextMult;
+    const multTag = nextMult === 8 ? '🔥6连×8!' : nextMult === 4 ? '🔥3连×4!' : '×2';
+    const streakDotsHtml = [1, 2, 3, 4, 5, 6].map((step) => {
+      const modStreak = curStreak % 6 === 0 && curStreak > 0 ? 6 : curStreak % 6;
+      const hit = step <= modStreak;
+      const isMilestone = step === 3 || step === 6;
+      const label = step === 3 ? '×4' : step === 6 ? '×8' : String(step);
+      return `<span class="dice-streak-dot${hit ? ' hit' : ''}${isMilestone ? ' milestone' : ''}">${label}</span>`;
+    }).join('');
     const diceHtml = `
       <div class="allin-warn-box">
         ⚡ <b>全额能量梭哈模式</b>：押注当前<b>全部 ${energy}% 能量条</b>！<br>
-        猜中（<b>41%</b>）直接翻倍至 <b>${energy * 2}%</b> · 猜错（<b>59%</b>）当前能量全部归零！
+        猜中（<b>41%</b>）翻倍 · <b>连过 3 关再翻倍（×4）</b> · <b>连过 6 关再翻倍（×8）</b> · 猜错（<b>59%</b>）归零！
+      </div>
+      <div class="dice-streak-bar">
+        <span>🔥 当前连胜：<b>${curStreak}</b> 关（下一关胜率倍率 <b>${multTag}</b>）</span>
+        <span class="dice-streak-dots">${streakDotsHtml}</span>
       </div>
       <div class="dice-stage">
         <div class="dice-cube${slotRolling ? ' rolling' : ''}" id="slotDiceCube">${dieFace}</div>
         <div class="slot-bet-meta">押小 (1~3) / 押大 (4~6) · 当前梭哈赌注：<b>${energy}%</b></div>
         <div class="slot-bet-row">
-          <button type="button" class="arc-btn primary" data-slot-bet="small" ${canAllIn ? '' : 'disabled'}>${slotRolling ? '摇骰中…' : `押小 · 赢变 ${energy * 2}%`}</button>
-          <button type="button" class="arc-btn seal" data-slot-bet="big" ${canAllIn ? '' : 'disabled'}>${slotRolling ? '摇骰中…' : `押大 · 赢变 ${energy * 2}%`}</button>
+          <button type="button" class="arc-btn primary" data-slot-bet="small" ${canAllIn ? '' : 'disabled'}>${slotRolling ? '摇骰中…' : `押小 · 赢变 ${winNextEnergy}% (${multTag})`}</button>
+          <button type="button" class="arc-btn seal" data-slot-bet="big" ${canAllIn ? '' : 'disabled'}>${slotRolling ? '摇骰中…' : `押大 · 赢变 ${winNextEnergy}% (${multTag})`}</button>
         </div>
       </div>
       ${lastSlotOutcome ? `
@@ -3698,13 +3717,25 @@ export function initCyberFeatures(api) {
       ? 4 + Math.floor(Math.random() * 3)
       : 1 + Math.floor(Math.random() * 3);
 
-    let detail = `梭哈 ${stake}% 能量未能猜中，能量条已归零（0%），再接再厉！`;
+    let detail = `梭哈 ${stake}% 能量未能猜中，连胜中断、能量条已归零（0%），再接再厉！`;
+    let gainedEnergy = 0;
+    let winMult = 2;
     if (win) {
       cyber.slot.wins = (cyber.slot.wins || 0) + 1;
-      cyber.slot.energy = stake * 2;
-      detail = `全额梭哈 ${stake}% 猜中翻倍！能量条暴涨至 ${stake * 2}%（快去时空🐯机狂拉摇杆）！`;
+      cyber.slot.streak = (cyber.slot.streak || 0) + 1;
+      const st = cyber.slot.streak;
+      winMult = (st >= 6 && st % 6 === 0) ? 8 : (st % 3 === 0) ? 4 : 2;
+      gainedEnergy = stake * winMult;
+      cyber.slot.energy = gainedEnergy;
+      const bonusNote = winMult === 8
+        ? `🔥🔥 连过 ${st} 关触发终极再翻倍（×8 核爆）！`
+        : winMult === 4
+          ? `🔥 连过 ${st} 关触发奖励再翻倍（×4 暴击）！`
+          : `当前 ${st} 连胜（×2）！`;
+      detail = `${bonusNote} 全额梭哈 ${stake}% 暴涨至 ${gainedEnergy}%！`;
     } else {
       cyber.slot.losses = (cyber.slot.losses || 0) + 1;
+      cyber.slot.streak = 0;
       cyber.slot.energy = 0;
     }
 
@@ -3728,8 +3759,8 @@ export function initCyberFeatures(api) {
         slotRolling = false;
         lastSlotOutcome = { win, roll, bet, detail };
         if (win) {
-          api.playPackRewardFx(3, cube);
-          showToast(`🎲 梭哈猜中！能量从 ${stake}% 翻倍至 ${stake * 2}%！`, 'foil');
+          api.playPackRewardFx(winMult >= 4 ? 4 : 3, cube);
+          showToast(`🎲 梭哈猜中（×${winMult}）！能量从 ${stake}% 暴涨至 ${gainedEnergy}%！`, 'foil');
         } else {
           showToast(`🎲 掷出 ${roll} 点（${roll >= 4 ? '大' : '小'}），梭哈 ${stake}% 能量归零`);
         }
