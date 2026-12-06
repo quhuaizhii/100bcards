@@ -64,6 +64,38 @@
   border: 1px solid var(--arc-card, #fbf7ee);
 }
 
+/* ===== 1.5 主页金字塔双排卡包托盘 ===== */
+.tray-wrap.tray-pyramid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.tray-wrap.tray-pyramid[hidden] {
+  display: none;
+}
+
+.tray-shell-apex {
+  max-width: min(360px, 86vw) !important;
+  border: 1px solid rgba(214, 164, 62, 0.72) !important;
+  background: linear-gradient(135deg, rgba(255, 248, 232, 0.96), rgba(246, 232, 200, 0.94)) !important;
+  box-shadow: 0 8px 20px -12px rgba(150, 103, 44, 0.55) !important;
+}
+
+.tray-shell-apex[hidden],
+.tray-shell-base[hidden] {
+  display: none !important;
+}
+
+.tray-shell-base {
+  max-width: min(560px, 96vw) !important;
+}
+
+.tray-apex {
+  justify-content: center;
+}
+
 .cyber-entry-dot {
   position: absolute;
   top: -3px;
@@ -1185,12 +1217,94 @@ dialog.cyber-wide-dialog {
   align-items: center;
   gap: 3px;
   margin-left: 5px;
-  padding: 1px 6px;
+  padding: 1px 7px;
   border-radius: 999px;
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.03em;
   vertical-align: middle;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* 统一 NO. 编号与 UR 链上防伪编号的点击翻转槽位 */
+.serial-flip-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.serial-flip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 7px;
+  border: 1px solid rgba(214, 164, 62, 0.65);
+  background: rgba(251, 247, 238, 0.92);
+  color: var(--arc-ink, #221b25);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.24s ease, background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.serial-flip .sf-back {
+  display: none;
+}
+
+.serial-flip.is-flipped {
+  background: linear-gradient(120deg, #1b1428, #4d2c19, #1d354d);
+  color: #ffe89e;
+  border-color: #f2c96b;
+  box-shadow: 0 0 8px rgba(242, 201, 107, 0.45);
+}
+
+.serial-flip.is-flipped .sf-front {
+  display: none;
+}
+
+.serial-flip.is-flipped .sf-back {
+  display: inline;
+}
+
+.serial-flip-cert {
+  display: none;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid #f2c96b;
+  background: #2c213c;
+  color: #ffe89e;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.serial-flip.is-flipped + .serial-flip-cert {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* 图鉴卡片排版精修：名字行与出生地行保持清爽不拥挤 */
+.binder-meta strong {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.binder-portrait-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: nowrap;
 }
 
 .cyber-foil-badge.holo {
@@ -1678,7 +1792,24 @@ dialog.cyber-wide-dialog {
   background: var(--arc-paper, #f5eee1);
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.bag-item-actions {
+  display: flex;
   gap: 8px;
+  margin-top: auto;
+}
+
+.bag-item-actions .arc-btn {
+  flex: 1 1 0;
+  height: 40px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
 }
 
 .bag-item-head {

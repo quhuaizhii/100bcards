@@ -166,14 +166,20 @@ export function normalizeCyberState(raw) {
   return base;
 }
 
-export function foilBadgeMarkup(foil, block = null) {
-  if (foil === 'shatter') {
-    const serial = block ? `<button type="button" class="cyber-chain-tag ur-vip" data-chain-inspect="${block.index}" title="UR 碎闪专属链上防伪编号 · 点击验真">⛓ ${formatBlockSerial(block)}</button>` : '';
-    return `<span class="cyber-foil-badge shatter">💎 碎闪</span>${serial}`;
-  }
+export function foilBadgeMarkup(foil) {
+  if (foil === 'shatter') return '<span class="cyber-foil-badge shatter">💎 碎闪</span>';
   if (foil === 'cracked') return '<span class="cyber-foil-badge cracked">❖ 碎卡</span>';
   if (foil === 'holo') return '<span class="cyber-foil-badge holo">✦ 闪卡</span>';
   return '';
+}
+
+export function serialFlipMarkup(person, foil, block = null) {
+  const noText = `NO. ${String(person.id).padStart(11, '0')}`;
+  if (foil === 'shatter' && person.tier === 4 && block) {
+    const chainText = `⛓ ${formatBlockSerial(block)}`;
+    return `<span class="serial-flip-wrap"><button type="button" class="serial-flip" data-serial-flip="1" title="点击翻转查看 UR 链上防伪编号"><span class="sf-front">${noText} ⇄</span><span class="sf-back">${chainText}</span></button><button type="button" class="serial-flip-cert" data-chain-inspect="${block.index}" title="查验链上证书">验真</button></span>`;
+  }
+  return `<span class="serial">${noText}</span>`;
 }
 
 export function foilClassName(foil, tier = 0) {
@@ -1288,23 +1294,29 @@ export function initCyberFeatures(api) {
       <div class="bag-wrap" data-cyber-panel="bag">
         <div class="bag-grid">
           <div class="bag-item-card">
-            <div class="bag-item-head">
-              <strong>🎁 神秘道具盒子</strong>
-              <span class="bag-item-count">×${cyber.bag.boxes}</span>
+            <div>
+              <div class="bag-item-head">
+                <strong>🎁 神秘道具盒子</strong>
+                <span class="bag-item-count">×${cyber.bag.boxes}</span>
+              </div>
+              <small style="display:block;margin-top:6px;color:var(--arc-ink-2);font-size:12px;line-height:1.45;">来源：炼丹合卡 5% 掉落 / 每张 UR 碎闪卡每天产 1 个。<br>概率：1% 定向铸造碎闪资格 · 9% 全稀有度特效包 · 25% 随机2包 · 65% 随机1包。</small>
             </div>
-            <small style="color:var(--arc-ink-2);font-size:12px;">来源：炼丹合卡 5% 掉落 / 每张 UR 碎闪卡每天产 1 个。<br>概率：1% 定向铸造碎闪资格 · 9% 全稀有度特效包 · 25% 随机2包 · 65% 随机1包。</small>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <div class="bag-item-actions">
               <button type="button" class="arc-btn seal" data-bag-open-box ${cyber.bag.boxes <= 0 || boxSpinning ? 'disabled' : ''}>${boxSpinning ? '滚轮抽奖中…' : '开启 1 个道具盒子'}</button>
-              ${daily.total > 0 ? `<button type="button" class="arc-btn primary" data-bag-claim-ur>收取 UR 日产 +${daily.total}</button>` : ''}
+              ${daily.total > 0 ? `<button type="button" class="arc-btn primary" data-bag-claim-ur>收取日产 +${daily.total}</button>` : ''}
             </div>
           </div>
           <div class="bag-item-card">
-            <div class="bag-item-head">
-              <strong>💎 定向铸造碎闪资格</strong>
-              <span class="bag-item-count">×${tokens}</span>
+            <div>
+              <div class="bag-item-head">
+                <strong>💎 定向铸造碎闪资格</strong>
+                <span class="bag-item-count">×${tokens}</span>
+              </div>
+              <small style="display:block;margin-top:6px;color:var(--arc-ink-2);font-size:12px;line-height:1.45;">任选图鉴中任意一张卡片直接晋升 💎 碎闪（选 UR 同步铸造唯一区块链防伪编号，享每日产盒）。</small>
             </div>
-            <small style="color:var(--arc-ink-2);font-size:12px;">任选图鉴中任意一张卡片直接晋升 💎 碎闪（选 UR 同步铸造唯一区块链防伪编号）。</small>
-            <button type="button" class="arc-btn ${tokens > 0 ? 'primary' : ''}" data-bag-open-forge>前往定向铸造 (${tokens})</button>
+            <div class="bag-item-actions">
+              <button type="button" class="arc-btn ${tokens > 0 ? 'primary' : ''}" data-bag-open-forge>前往定向铸造 (${tokens})</button>
+            </div>
           </div>
         </div>
         <div class="csgo-stage">
@@ -1400,16 +1412,13 @@ export function initCyberFeatures(api) {
     }, 4250);
   }
 
-  // ===== 7. UR 碎闪殿堂展柜 + 防伪证书 PNG 分享图导出 =====
+  // ===== 7. UR 碎闪殿堂展柜（图鉴二级菜单独立页面） + 防伪证书 PNG 分享图导出 =====
   function renderUrShowcase(container) {
     if (!container) return;
     const { total, perCard, entries } = countPendingUrBoxes();
-    if (!entries.length) {
-      container.hidden = true;
-      return;
-    }
     container.hidden = false;
-    const gridHtml = showcaseExpanded
+
+    const bodyHtml = entries.length
       ? `<div class="showcase-grid">${entries.map(({ block, person }) => {
           const info = perCard.get(block.cardKey) || { days: 0, nextMs: DAY_MS };
           const dropText = info.days > 0 ? `可领 +${info.days} 盒` : `${padClock(info.nextMs / 1000)} 后产盒`;
@@ -1428,7 +1437,9 @@ export function initCyberFeatures(api) {
             </div>
           </div>`;
         }).join('')}</div>`
-      : '';
+      : `<div style="margin-top:12px;padding:18px;border-radius:12px;background:rgba(255,250,240,0.06);border:1px dashed rgba(242,201,107,0.4);text-align:center;font-size:12.5px;color:#e6d8be;">
+          暂未收录带链上防伪编号的 UR 碎闪镇馆真品。<br>可在背包中使用「💎 定向铸造碎闪资格」或通过高阶特效包/炼丹炉铸造你的第一张 UR 碎闪卡！
+        </div>`;
 
     container.innerHTML = `
       <div class="showcase-head">
@@ -1438,18 +1449,15 @@ export function initCyberFeatures(api) {
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           ${total > 0 ? `<button type="button" class="arc-btn seal" data-showcase-claim-all>收取日产盒子 +${total}</button>` : ''}
-          <button type="button" class="arc-btn" data-showcase-toggle>${showcaseExpanded ? '收起展柜' : '展开殿堂展柜'}</button>
         </div>
       </div>
-      ${gridHtml}
+      ${bodyHtml}
     `;
 
-    if (showcaseExpanded) {
-      container.querySelectorAll('canvas[data-showcase-portrait]').forEach((c) => {
-        const p = api.loadCollectedPerson(c.dataset.showcasePortrait);
-        if (p) api.portrait(c, p);
-      });
-    }
+    container.querySelectorAll('canvas[data-showcase-portrait]').forEach((c) => {
+      const p = api.loadCollectedPerson(c.dataset.showcasePortrait);
+      if (p) api.portrait(c, p);
+    });
   }
 
   function exportUrCertificatePng(blockIndex) {
@@ -1794,8 +1802,15 @@ export function initCyberFeatures(api) {
     }
   }, 2000);
 
-  // 点击任意卡面上的区块链防伪编号，或展柜按钮
+  // 点击任意卡面上的编号翻转槽、区块链防伪编号或展柜按钮
   document.addEventListener('click', (event) => {
+    const flipBtn = event.target.closest('[data-serial-flip]');
+    if (flipBtn) {
+      event.stopPropagation();
+      flipBtn.classList.toggle('is-flipped');
+      api.sfx('tick');
+      return;
+    }
     const chainBtn = event.target.closest('[data-chain-inspect]');
     if (chainBtn) {
       event.stopPropagation();

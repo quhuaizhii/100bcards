@@ -10,7 +10,7 @@ import { BIRTH_ANCHORS, FAMOUS_MERIT_BY_NAME, ATTRIBUTE_QUANTILES, LONGEVITY_IDS
 import { createLanguageLoader } from './i18n/loader.js';
 import { createSaveStorage } from './game/save-storage.js';
 import { encodeArchive, decodeArchive, ARCHIVE_FORMAT, ARCHIVE_VERSION } from './game/archive-code.js';
-import { defaultCyberState, normalizeCyberState, foilBadgeMarkup, foilClassName, initCyberFeatures } from './game/cyber-features.js';
+import { defaultCyberState, normalizeCyberState, foilBadgeMarkup, serialFlipMarkup, foilClassName, initCyberFeatures } from './game/cyber-features.js';
 
 (async()=>{
 const olderEngine=typeof Array.prototype.findLast!=='function'||typeof Object.hasOwn!=='function';
@@ -4350,7 +4350,7 @@ function cardGrade({tier,score},key=''){
 const serial=p=>`<span class="serial">NO. ${String(p.id).padStart(11,'0')}</span>`;
 const views={home:byId('homeView'),result:byId('resultView'),binder:byId('binderView'),market:byId('marketView'),trophy:byId('trophyView')};
 const stage=byId('stage'),pouch=byId('pouch'),card=byId('personCard'),cardStage=byId('cardStage'),dialog=byId('dialog'),packWrap=byId('packWrap');
-let screen='home',viewed=null,resultSource='home',binderReturn=null,opening=false,binderFilter=false,binderFoilFilter='all',binderTier=null,binderPage=0,returnFocus=null;
+let screen='home',viewed=null,resultSource='home',binderReturn=null,opening=false,binderFilter=false,binderTab='all',binderFoilFilter='all',binderTier=null,binderPage=0,returnFocus=null;
 function navigationLocked(){
   return opening||batchOpening||chestBusy||swapping||!!grip||dialog.open||!levelDialog.hidden;
 }
@@ -4574,7 +4574,7 @@ function renderPerson(p,source,animate=false,cue=null){
   cardStage.className='card-stage '+grade+(reveal?'':' lit')+(quick?' batch-rarity':'');
   card.className=`card rarity-frame ${grade}${foilClassName(cyberFoil,p.tier)}${reveal?' hold':''}${quick?' batch-flip':''}`;
   renderCardStack(source==='home'&&revealTotal>1?revealTotal:0,reveal);
-  domI18n.html(card,`<div class="card-body">${[1,2,3].map(z=>`<i class="edge" style="--z:-${z}px"></i>`).join('')}${reveal&&p.tier?'<div class="card-back" aria-hidden="true"></div>':''}<div class="card-inner">${reveal&&p.tier===4?'<div class="foil-skin" aria-hidden="true"><i></i></div>':''}${p.tier===3?`<div class="twinkles" aria-hidden="true">${'<i></i>'.repeat(11)}</div>`:''}${p.tier===4?`<div class="ur-motes" aria-hidden="true">${UR_MOTES}</div>`:''}<div class="portrait"><canvas width="672" height="352" aria-hidden="true"></canvas><div class="portrait-meta">${serial(p)}${foilBadgeMarkup(cyberFoil,cyberBlock)}</div></div>
+  domI18n.html(card,`<div class="card-body">${[1,2,3].map(z=>`<i class="edge" style="--z:-${z}px"></i>`).join('')}${reveal&&p.tier?'<div class="card-back" aria-hidden="true"></div>':''}<div class="card-inner">${reveal&&p.tier===4?'<div class="foil-skin" aria-hidden="true"><i></i></div>':''}${p.tier===3?`<div class="twinkles" aria-hidden="true">${'<i></i>'.repeat(11)}</div>`:''}${p.tier===4?`<div class="ur-motes" aria-hidden="true">${UR_MOTES}</div>`:''}<div class="portrait"><canvas width="672" height="352" aria-hidden="true"></canvas><div class="portrait-meta">${serialFlipMarkup(p,cyberFoil,cyberBlock)}${foilBadgeMarkup(cyberFoil)}</div></div>
     <div class="record"><div class="record-content"><div class="name-row"><span class="rarity name-grade ${grade}">${grade}</span><h2 id="personName" tabindex="-1">${safe(nameOf(p))}</h2><span class="card-score" aria-label="${p.score} 分">${p.score}</span></div><p class="origin"><span>${birthLabel(p)}出生</span> · ${origin}<br>${calendar(p.year)} · ${p.female?'女':'男'}${role}</p>
     <dl class="life"><div><dt>抽到时</dt><dd>${formatAge(p.age)}</dd></div><div><dt>还能活</dt><dd>${lifeKnown?ageApprox+formatRemaining(p.remaining):'—'}</dd></div><div class="life-span ${lifeTier?'rare-life '+lifeRarity:''}"><dt><button type="button" class="life-rank-trigger" data-life-rank aria-label="一生寿命，查看寿命排名">一生寿命${badge(lifeTier)}</button></dt><dd>${lifeKnown?ageApprox+formatAge(p.life):'未详'}</dd></div></dl>
     ${lifeKnown?`<div class="life-line ${lifeTier?lifeRarity:''}" role="progressbar" aria-label="已度过的寿命" aria-valuenow="${Math.round(100*p.age/p.life)}"><i style="width:${(100*p.age/p.life).toFixed(2)}%"></i></div>`: ''}
@@ -5349,6 +5349,41 @@ function renderBinder(){
   const list=byId('binderList');
   const favored=new Set(save.favorites);
   const foilsMap=save.cyber?.foils||{};
+  const isShowcase=binderTab==='showcase';
+  binderFilter=binderTab==='favorites';
+  byId('allTab').setAttribute('aria-pressed',String(binderTab==='all'));
+  byId('favoritesTab').setAttribute('aria-pressed',String(binderTab==='favorites'));
+  byId('showcaseTab')?.setAttribute('aria-pressed',String(isShowcase));
+  updateBinderCount();
+
+  const searchBox=document.querySelector('#binderView .binder-search');
+  const sortBox=document.querySelector('#binderView .binder-sort');
+  const foilBar=byId('binderFoilFilter');
+  const showcaseBar=byId('binderShowcaseBar');
+  const mBar=byId('binderMilestoneBar');
+  const pager=byId('binderPager');
+
+  if(isShowcase){
+    if(searchBox)searchBox.hidden=true;
+    if(sortBox)sortBox.hidden=true;
+    if(tierFilter)tierFilter.hidden=true;
+    if(foilBar)foilBar.hidden=true;
+    if(mBar)mBar.hidden=true;
+    if(list)list.hidden=true;
+    if(pager)pager.hidden=true;
+    if(showcaseBar&&typeof cyberController!=='undefined'){
+      cyberController?.renderUrShowcase?.(showcaseBar);
+    }
+    return;
+  }
+
+  if(searchBox)searchBox.hidden=false;
+  if(sortBox)sortBox.hidden=false;
+  if(tierFilter)tierFilter.hidden=false;
+  if(foilBar)foilBar.hidden=false;
+  if(list)list.hidden=false;
+  if(showcaseBar)showcaseBar.hidden=true;
+
   let ordered=binderIndex.query(save.keys,save.favorites,{query:binderSearch.value,region:binderRegion.value,
     era:binderEra.value,tier:binderTier,sort:Number(binderSortSelect.value)-1,favoritesOnly:binderFilter,language:LANG});
   // 特效筛选：查看已获得的高级带特效卡片
@@ -5357,7 +5392,6 @@ function renderBinder(){
     const f=foilsMap[k];
     if(f==='holo'||f==='cracked'||f==='shatter'){foilCounts.any++;foilCounts[f]++;}
   }
-  const foilBar=byId('binderFoilFilter');
   if(foilBar){
     const tabs=[
       ['all','全部卡片'],
@@ -5370,11 +5404,6 @@ function renderBinder(){
   }
   if(binderFoilFilter==='any')ordered=ordered.filter(k=>Boolean(foilsMap[k]));
   else if(binderFoilFilter!=='all')ordered=ordered.filter(k=>foilsMap[k]===binderFoilFilter);
-  const showcaseBar=byId('binderShowcaseBar');
-  if(showcaseBar&&typeof cyberController!=='undefined'){
-    cyberController?.renderUrShowcase?.(showcaseBar);
-  }
-  const mBar=byId('binderMilestoneBar');
   if(mBar&&typeof cyberController!=='undefined'){
     const mData=cyberController?.syncCollectionMilestones?.();
     if(mData){
@@ -5388,11 +5417,8 @@ function renderBinder(){
   matches.textContent=tr('匹配卡片')+'：'+number(ordered.length);
   tierFilter.classList.toggle('active',binderTier!==null);
   tierFilter.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.tier)===binderTier)));
-  byId('allTab').setAttribute('aria-pressed',String(!binderFilter));
-  byId('favoritesTab').setAttribute('aria-pressed',String(binderFilter));
-  updateBinderCount();
   const pages=Math.max(1,Math.ceil(ordered.length/BINDER_PAGE));binderPage=Math.min(binderPage,pages-1);
-  const pager=byId('binderPager');pager.hidden=pages<=1;
+  pager.hidden=pages<=1;
   domI18n.html(pager,`<button type="button" data-page="-1" aria-label="上一页" ${binderPage?'':'disabled'}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span><b>${binderPage+1}</b> / ${pages}</span><button type="button" data-page="1" aria-label="下一页" ${binderPage<pages-1?'':'disabled'}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`);
   if(ordered.length===0){
     domI18n.html(list,`<p class="empty">${filtered?'没有符合条件的卡片':binderFilter?'暂无收藏':'暂无卡片'}</p>`);
@@ -5407,9 +5433,9 @@ function renderBinder(){
     return `<article class="binder-card rarity-frame ${RARITIES[p.tier].key}${foilClassName(foil,p.tier)}" style="--i:${Math.min(i,12)}">
       <button type="button" class="binder-open" data-person="${key}">
         <span class="thumb"><canvas width="336" height="176" aria-hidden="true"></canvas></span>
-        <span class="binder-meta"><strong>${safe(nameOf(p))}${foilBadgeMarkup(foil,block)}</strong><small>${birthplaceMarkup(p)} · <span>${Math.floor(p.age/12)||p.age}${p.age>=12?'岁':'个月'}</span></small></span>
+        <span class="binder-meta"><strong>${safe(nameOf(p))}${foilBadgeMarkup(foil)}</strong><small>${birthplaceMarkup(p)} · <span>${Math.floor(p.age/12)||p.age}${p.age>=12?'岁':'个月'}</span></small></span>
       </button>
-      <div class="portrait-meta binder-portrait-meta">${serial(p)}${cardGrade(p,key)}</div>
+      <div class="portrait-meta binder-portrait-meta">${serialFlipMarkup(p,foil,block)}${cardGrade(p,key)}</div>
       <button type="button" class="binder-favorite favorite" data-favorite="${key}" aria-pressed="${active}" aria-label="${label}" title="${label}">${icon('heart')}</button>
     </article>`;
   }).join(''));
@@ -5585,8 +5611,9 @@ byId('binderButton').addEventListener('click',()=>{
   if(navigationLocked()||screen==='binder')return;
   sfx('nav');showBinder();
 });
-byId('allTab').addEventListener('click',()=>{sfx('tick');binderFilter=false;binderPage=0;renderBinder();});
-byId('favoritesTab').addEventListener('click',()=>{sfx('tick');binderFilter=true;binderPage=0;renderBinder();});
+byId('allTab').addEventListener('click',()=>{sfx('tick');binderTab='all';binderPage=0;renderBinder();});
+byId('favoritesTab').addEventListener('click',()=>{sfx('tick');binderTab='favorites';binderPage=0;renderBinder();});
+byId('showcaseTab')?.addEventListener('click',()=>{sfx('tick');binderTab='showcase';renderBinder();});
 byId('binderFoilFilter')?.addEventListener('click',event=>{
   const btn=event.target.closest('[data-foil-filter]');if(!btn)return;
   sfx('tick');binderFoilFilter=btn.dataset.foilFilter||'all';binderPage=0;renderBinder();
@@ -5885,7 +5912,7 @@ byId('marketView').addEventListener('click',event=>{
 });
 
 /* ---------- pack tray: the other packs wait in a shallow groove under the pack ---------- */
-const tray=byId('tray'),trayWrap=byId('trayWrap');
+const tray=byId('tray'),trayApex=byId('trayApex'),trayApexShell=byId('trayApexShell'),trayBaseShell=byId('trayBaseShell'),trayWrap=byId('trayWrap');
 
 let trayDrag=null,suppressTrayClick=false;
 tray.addEventListener('pointerdown',event=>{
@@ -5920,34 +5947,48 @@ const shownCount=key=>Math.max(0,(save.packs[key]??0)-(chestIncoming[key]??0));
 const packCountLabel=key=>'×'+shownCount(key);
 function ownedPacks(){const keys=Object.keys(save.packs).filter(key=>save.packs[key]>0);return keys.includes('base:1')?['base:1',...keys.filter(k=>k!=='base:1')]:keys;}
 const hasPack=()=>save.packs[save.currentPack]>0;
-function renderTray(){
-  const others=ownedPacks().filter(key=>key!==save.currentPack),wanted=new Set(others);
-  const existing=new Map([...tray.children].map(slot=>[slot.dataset.pack,slot]));
+function isPreciousPack(key){
+  const kind=packKind(key);
+  if(kind.shatter||kind.fxPack)return true;
+  if(kind.famous&&kind.famous.regularTiers?.every(t=>t>=3))return true;
+  if(Array.isArray(kind.weights)&&kind.weights[0]===0&&kind.weights[1]===0&&kind.weights[2]===0&&(kind.weights[3]>0||kind.weights[4]>0))return true;
+  return false;
+}
+function syncTrayRow(container,keys){
+  const wanted=new Set(keys);
+  const existing=new Map([...container.children].map(slot=>[slot.dataset.pack,slot]));
   let added=false;
-  trayWrap.hidden=false;trayWrap.classList.toggle('tray-none',!others.length);
-  // A removed pack is the only canvas we discard. Existing canvases keep their GPU-rendered pixels.
   for(const [key,slot] of existing){if(wanted.has(key))continue;
     const canvas=slot.querySelector('canvas');unmountMiniPack(canvas);slot.remove();existing.delete(key);
   }
-  for(let i=0;i<others.length;i++){
-    const key=others[i];let slot=existing.get(key);
+  for(let i=0;i<keys.length;i++){
+    const key=keys[i];let slot=existing.get(key);
     if(!slot){
       slot=document.createElement('button');slot.type='button';slot.className='tray-pack tray-new';slot.setAttribute('role','listitem');slot.dataset.pack=key;
       domI18n.attribute(slot,'aria-label',packKind(key).name+' '+packCards(key)+'张');
       domI18n.html(slot,`<span class="tray-art"><canvas data-mini="${key}" aria-hidden="true"></canvas></span><b class="tray-count"></b>`);
-      // Existing slots never restart their entrance. New ones keep the original animation.
       slot.addEventListener('animationend',e=>{if(e.target===slot&&e.animationName==='tray-pack-in')slot.classList.remove('tray-new');});
       slot.addEventListener('animationend',e=>{if(e.target===slot&&e.animationName==='tray-landed')slot.classList.remove('landed');});
-      tray.insertBefore(slot,tray.children[i]||null);
+      container.insertBefore(slot,container.children[i]||null);
       mountMiniPack(slot.querySelector('canvas'),key,i*1.7,i%2?.07:-.07);added=true;
-    }else if(tray.children[i]!==slot){tray.insertBefore(slot,tray.children[i]||null);}
+    }else if(container.children[i]!==slot){container.insertBefore(slot,container.children[i]||null);}
     if(slot.style.getPropertyValue('--i')!==String(i))slot.style.setProperty('--i',i);
     const count=slot.querySelector('.tray-count'),label=packCountLabel(key),visibility=shownCount(key)?'':'hidden';
     if(count.textContent!==label)domI18n.text(count,label);
     if(slot.style.visibility!==visibility)slot.style.visibility=visibility;
   }
-  // No warming/texture upload/thumbnail reconstruction just because the player returns home.
-  if(added)warmPackLabels(ownedPacks());
+  return added;
+}
+function renderTray(){
+  const others=ownedPacks().filter(key=>key!==save.currentPack);
+  const apexKeys=others.filter(isPreciousPack);
+  const baseKeys=others.filter(k=>!isPreciousPack(k));
+  trayWrap.hidden=false;trayWrap.classList.toggle('tray-none',!others.length);
+  if(trayApexShell)trayApexShell.hidden=!apexKeys.length;
+  if(trayBaseShell)trayBaseShell.hidden=!baseKeys.length;
+  const addedA=trayApex?syncTrayRow(trayApex,apexKeys):false;
+  const addedB=syncTrayRow(tray,baseKeys);
+  if(addedA||addedB)warmPackLabels(ownedPacks());
   renderPile();kickMini();
 }
 // how many of the floating pack are left, shown beside it
@@ -5962,7 +6003,7 @@ function syncCurrentPack(){
   renderTray();
 }
 let swapping=false;
-tray.addEventListener('click',event=>{
+trayWrap.addEventListener('click',event=>{
   if(suppressTrayClick&&event.detail>0){suppressTrayClick=false;return;}
   const item=event.target.closest('[data-pack]');
   if(!item||swapping||opening||grip||progress>0)return;
@@ -5973,7 +6014,7 @@ tray.addEventListener('click',event=>{
   // state changes now; the pictures follow when the flight lands
   save.currentPack=key;storeSave();
   if(pending){parkPending();storeSave();}
-  const reveal=()=>{stage.classList.remove('swapping');trayCanvas.style.visibility='';swapping=false;};
+  const reveal=()=>{stage.classList.remove('swapping');trayCanvas.style.visibility='';swapping=false;renderTray();};
   // the clicked slot becomes the outgoing pack, in place, so nothing else in the tray moves
   item.dataset.pack=old;trayCanvas.dataset.mini=old;
   domI18n.text(item.querySelector('.tray-count'),packCountLabel(old));
@@ -6562,7 +6603,7 @@ function chestDraw(L,rect,aspect,pose,f){
 // where a pack lands: the floating pack when it is the one on show, otherwise its tray slot
 function chestTarget(key){
   if(key!==save.currentPack){
-    const canvas=tray.querySelector(`[data-pack="${CSS.escape(key)}"] canvas`);
+    const canvas=trayWrap.querySelector(`[data-pack="${CSS.escape(key)}"] canvas`);
     if(canvas){const r=canvas.getBoundingClientRect(),mini=[...miniPack.items].find(m=>m.canvas===canvas)||{phase:0,roll:0};return {rect:{x:r.x,y:r.y,w:r.width,h:r.height},pose:t=>miniPose(t,mini,0),slot:canvas.closest('[data-pack]')};}
   }
   const r=pack3d.canvas.getBoundingClientRect();return {rect:{x:r.x,y:r.y,w:r.width,h:r.height},pose:t=>bigPose(t),big:true};
