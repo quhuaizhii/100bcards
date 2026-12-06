@@ -4475,18 +4475,31 @@ dialog.cyber-wide-dialog {
   box-shadow: 0 0 8px rgba(239, 68, 68, 0.5);
 }
 
-/* ===== 金字塔卡包栏下移 + 左侧随机连开胶囊按钮（×5 / ×10） ===== */
+/* ===== 三处位置居中对齐 + 均匀分配上下间距 ===== */
+#homeView .level-row {
+  margin-bottom: 12px !important;
+}
+#homeView #stage {
+  margin-top: 8px !important;
+  margin-bottom: 10px !important;
+}
 .tray-wrap.tray-pyramid {
-  margin-top: 18px !important;
-  gap: 10px !important;
+  margin-top: 14px !important;
+  margin-bottom: 14px !important;
+  gap: 14px !important;
 }
 .tray-row-line {
-  display: flex;
+  display: grid;
+  grid-template-columns: 62px minmax(0, auto) 62px;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
   max-width: 100%;
+}
+.tray-row-line::after {
+  content: '';
+  display: block;
 }
 .tray-row-line[hidden] {
   display: none !important;
@@ -4495,7 +4508,7 @@ dialog.cyber-wide-dialog {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  flex: 0 0 auto;
+  justify-self: end;
 }
 .tray-quick-pill {
   height: 26px;
@@ -4532,8 +4545,179 @@ dialog.cyber-wide-dialog {
 .row-open-summary-grid::-webkit-scrollbar {
   display: none;
 }
+
+/* ===== 扇形展开连开舞台（5包单排扇 / 10包双排扇 + 原版撕包光效） ===== */
+.fan-open-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 18px 12px;
+  background: radial-gradient(circle at 50% 42%, rgba(251, 246, 234, 0.94), rgba(236, 226, 204, 0.96));
+  backdrop-filter: blur(8px);
+}
+.fan-open-head {
+  text-align: center;
+  color: var(--arc-ink, #221b25);
+}
+.fan-open-head strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+.fan-open-head small {
+  font-size: 12px;
+  color: var(--arc-ink-2, #5c5460);
+}
+.fan-rows-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  max-width: 680px;
+}
+.fan-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: nowrap;
+  padding: 10px 6px;
+}
+.fan-pack-item {
+  position: relative;
+  width: clamp(68px, 16vw, 108px);
+  aspect-ratio: 3 / 4;
+  border-radius: 10px;
+  transform: translate(var(--start-x, 0px), 36px) scale(0.42) rotate(0deg);
+  opacity: 0;
+  transition: transform 0.36s cubic-bezier(0.2, 1.2, 0.3, 1), opacity 0.24s ease, filter 0.2s ease;
+  will-change: transform, opacity;
+}
+.fan-pack-item.is-fanned {
+  opacity: 1;
+  transform: translate(0px, var(--fan-y, 0px)) rotate(var(--fan-deg, 0deg)) scale(1);
+}
+.fan-pack-item.is-opening {
+  z-index: 6;
+  transform: translate(0px, calc(var(--fan-y, 0px) - 14px)) rotate(0deg) scale(1.16);
+  filter: drop-shadow(0 0 18px var(--pack-glow, rgba(255, 200, 72, 0.85)));
+}
+.fan-pack-item.is-revealed {
+  transform: translate(0px, var(--fan-y, 0px)) rotate(calc(var(--fan-deg, 0deg) * 0.45)) scale(1);
+}
+.fan-pack-cover {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.fan-pack-cover canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.fan-tear-beam {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  top: 22%;
+  height: 5px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, transparent, #fff, var(--pack-glow, #ffd65a), #fff, transparent);
+  box-shadow: 0 0 14px #fff, 0 0 24px var(--pack-glow, #ffd65a);
+  opacity: 0;
+  pointer-events: none;
+}
+.fan-pack-item.is-opening .fan-tear-beam {
+  animation: fanTearFlash 0.32s ease-out forwards;
+}
+@keyframes fanTearFlash {
+  0% { opacity: 0; transform: scaleX(0.1); }
+  40% { opacity: 1; transform: scaleX(1.15); }
+  100% { opacity: 0; transform: scaleX(1.35) translateY(-10px); }
+}
+.fan-pack-result {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  border: 1.5px solid var(--arc-gold-soft, #dcbd84);
+  background: var(--arc-card, #fbf7ee);
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  cursor: pointer;
+  box-shadow: 0 8px 18px -10px rgba(42, 26, 10, 0.42);
+  opacity: 0;
+  transform: scale(0.84);
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.2, 1.2, 0.3, 1);
+}
+.fan-pack-item.is-revealed .fan-pack-cover {
+  opacity: 0;
+  pointer-events: none;
+}
+.fan-pack-item.is-revealed .fan-pack-result {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+}
+.fan-pack-result.tier-3 {
+  border-color: #d99b26;
+  background: linear-gradient(180deg, #fffaf0, #fceac4);
+  box-shadow: 0 0 14px rgba(242, 184, 56, 0.55);
+}
+.fan-pack-result.tier-4 {
+  border-color: #c83226;
+  background: linear-gradient(180deg, #fff5f0, #fde1d6);
+  box-shadow: 0 0 18px rgba(236, 76, 54, 0.65);
+}
+.fan-pack-result canvas {
+  width: 100%;
+  aspect-ratio: 84 / 44;
+  border-radius: 6px;
+  image-rendering: pixelated;
+  border: 1px solid rgba(150, 103, 44, 0.28);
+}
+.fan-res-name {
+  width: 100%;
+  font-size: 10.5px;
+  font-weight: 800;
+  text-align: center;
+  color: var(--arc-ink, #221b25);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fan-res-meta {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #7c4a12;
+}
+.fan-open-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+  min-height: 40px;
+}
+
 @media (max-width: 560px) {
   .tray-row-line {
+    grid-template-columns: 48px minmax(0, 1fr) 8px;
     gap: 4px;
   }
   .tray-quick-pill {
@@ -4541,5 +4725,8 @@ dialog.cyber-wide-dialog {
     height: 24px;
     padding: 0 6px;
     font-size: 10px;
+  }
+  .fan-row {
+    gap: 5px;
   }
 }

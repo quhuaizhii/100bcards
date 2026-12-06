@@ -6037,17 +6037,21 @@ function renderTray(){
   if(addedA||addedB)warmPackLabels(ownedPacks());
   renderPile();kickMini();
 }
+let fanOpenRunning=false;
 function openRandomRowPacks(rowKind,targetCount){
-  if(navigationLocked())return;
+  if(navigationLocked()||fanOpenRunning)return;
   const poolFn=k=>rowKind==='apex'?isPreciousPack(k):!isPreciousPack(k);
   const avail=ownedPacks().filter(k=>poolFn(k)&&(save.packs[k]||0)>0);
   if(!avail.length)return;
   const totalAvail=avail.reduce((s,k)=>s+(save.packs[k]||0),0);
   const openN=Math.min(targetCount,totalAvail);
   if(openN<=0)return;
-  const results=[];
+
+  fanOpenRunning=true;
+  const packRuns=[];
+  const allResults=[];
   const openedPackNames=new Map();
-  let maxTier=0;
+
   for(let i=0;i<openN;i++){
     const live=ownedPacks().filter(k=>poolFn(k)&&(save.packs[k]||0)>0);
     if(!live.length)break;
@@ -6061,6 +6065,7 @@ function openRandomRowPacks(rowKind,targetCount){
     const prevPending=save.pending;
     save.pending={pack:picked};
     const cardsInPack=packCards(picked);
+    const packCardsOut=[];
     for(let c=0;c<cardsInPack;c++){
       const drawn=drawFromPack(picked,save.drama,save.level.lv);
       const who=availableWish(drawn.person,new Set(save.wishHistory));
@@ -6068,31 +6073,169 @@ function openRandomRowPacks(rowKind,targetCount){
       gainExp(who.tier);
       const k=personKey(who);
       const foil=save.cyber?.foils?.[k]||null;
-      if(who.tier>maxTier)maxTier=who.tier;
-      results.push({key:k,person:loadCollectedPerson(k)||who,foil});
+      const item={key:k,person:loadCollectedPerson(k)||who,foil};
+      packCardsOut.push(item);
+      allResults.push(item);
     }
     save.pending=prevPending;
     save.opened=(save.opened||0)+1;
+    packCardsOut.sort((a,b)=>(b.person.tier-a.person.tier)||((b.foil?1:0)-(a.foil?1:0))||(b.person.score-a.person.score));
+    packRuns.push({packKey:picked,packName:pName,best:packCardsOut[0],cards:packCardsOut});
   }
+
   levelShown.lv=save.level.lv;levelShown.charge=save.level.charge;levelShown.tints=(save.level.tints??[]).slice();
   storeSave();syncCurrentPack();renderTray();renderLevel();counters();
   if(typeof cyberController!=='undefined')cyberController?.syncToolbarState?.();
-  sfx('reveal',maxTier);
-  const packSummary=[...openedPackNames.entries()].map(([n,c])=>`${n}×${c}`).join(' · ');
-  results.sort((a,b)=>(b.person.tier-a.person.tier)||((b.foil?1:0)-(a.foil?1:0))||(b.person.score-a.person.score));
-  const cardsHtml=results.map(item=>`
-    <button type="button" class="furnace-pick" data-row-open-view="${safe(item.key)}">
-      <span>${item.foil==='shatter'?'💎 ':item.foil==='cracked'?'❖ ':item.foil==='holo'?'✦ ':''}${safe(nameOf(item.person))}</span>
-      <em>${RARITIES[item.person.tier].key} · ${item.person.score}</em>
-    </button>
-  `).join('');
-  dialog.classList.add('cyber-wide-dialog');
-  openDialog(`🎲 ${rowKind==='apex'?'珍贵卡包':'基础卡包'}随机 ${openN} 连开战果`, `
-    <div class="cyber-panel">
-      <div class="cyber-id-bar"><span>消耗卡包：${safe(packSummary)}</span><b>共得 ${results.length} 张</b></div>
-      <div class="row-open-summary-grid">${cardsHtml}</div>
+
+  // 精确总时长系数与严格单调递减单包耗时：5包=0.66倍，10包=0.44倍
+  const speedFactor=targetCount>=10?0.44:0.66;
+  const totalOpenMs=Math.round(packRuns.length*1000*speedFactor);
+  const rawWeights=packRuns.map((_,i)=>1.45-0.90*(packRuns.length>1?i/(packRuns.length-1):0));
+  const wSum=rawWeights.reduce((a,b)=>a+b,0)||1;
+  const stepDurations=rawWeights.map(w=>Math.max(150,Math.round(totalOpenMs*(w/wSum))));
+
+  // 构建 5 包单排扇形 / 10 包上下双排扇形舞台
+  document.getElementById('fanOpenOverlay')?.remove();
+  const overlay=document.createElement('div');
+  overlay.id='fanOpenOverlay';
+  overlay.className='fan-open-overlay';
+  const rows=packRuns.length>5?[packRuns.slice(0,5),packRuns.slice(5)]:[packRuns];
+  const TIER_GLOW=['#b8c8e8','#4d94ff','#a65cff','#ffaa2b','#ff5470'];
+
+  const rowsHtml=rows.map((rowItems,rIdx)=>{
+    const mid=(rowItems.length-1)/2;
+    return `<div class="fan-row">${rowItems.map((run,cIdx)=>{
+      const gIdx=rIdx*5+cIdx;
+      const off=cIdx-mid;
+      const deg=(off*7.5).toFixed(1);
+      const fanY=(Math.abs(off)*7).toFixed(1);
+      const startX=(-off*56).toFixed(1);
+      const best=run.best;
+      const t=best.person.tier;
+      const foilMark=best.foil==='shatter'?'💎 ':best.foil==='cracked'?'❖ ':best.foil==='holo'?'✦ ':'';
+      return `<div class="fan-pack-item" data-fan-idx="${gIdx}" style="--fan-deg:${deg}deg;--fan-y:${fanY}px;--start-x:${startX}px;--pack-glow:${TIER_GLOW[t]||TIER_GLOW[0]};">
+        <div class="fan-pack-cover">
+          <canvas data-fan-mini="${safe(run.packKey)}" aria-hidden="true"></canvas>
+          <span class="fan-tear-beam" aria-hidden="true"></span>
+        </div>
+        <button type="button" class="fan-pack-result tier-${t}" data-fan-inspect="${safe(best.key)}" title="点击鉴赏卡片">
+          <canvas width="84" height="44" data-fan-portrait="${safe(best.key)}" aria-hidden="true"></canvas>
+          <span class="fan-res-name">${foilMark}${safe(nameOf(best.person))}</span>
+          <span class="fan-res-meta">${RARITIES[t].key} · ${best.person.score}${run.cards.length>1?` (+${run.cards.length-1})`:''}</span>
+        </button>
+      </div>`;
+    }).join('')}</div>`;
+  }).join('');
+
+  overlay.innerHTML=`
+    <div class="fan-open-head">
+      <strong id="fanOpenStatus">🎴 ${rowKind==='apex'?'珍贵卡包':'基础卡包'} ${packRuns.length} 连折扇展开中…</strong>
+      <small>加速系数 ${speedFactor}× · 单调递减连续撕包</small>
     </div>
-  `);
+    <div class="fan-rows-wrap">${rowsHtml}</div>
+    <div class="fan-open-actions" id="fanOpenActions"></div>
+  `;
+  document.body.appendChild(overlay);
+
+  const mountedCanvases=[];
+  overlay.querySelectorAll('canvas[data-fan-mini]').forEach((cv,idx)=>{
+    const pk=cv.dataset.fanMini;
+    mountMiniPack(cv,pk,idx*1.3,idx%2?0.05:-0.05);
+    mountedCanvases.push(cv);
+  });
+  kickMini();
+
+  const items=[...overlay.querySelectorAll('.fan-pack-item')];
+  const timers=[];
+  const cleanupOverlay=()=>{
+    timers.forEach(clearTimeout);
+    mountedCanvases.forEach(cv=>unmountMiniPack(cv));
+    overlay.remove();
+    fanOpenRunning=false;
+  };
+
+  const showSummaryDialog=()=>{
+    cleanupOverlay();
+    const packSummary=[...openedPackNames.entries()].map(([n,c])=>`${n}×${c}`).join(' · ');
+    allResults.sort((a,b)=>(b.person.tier-a.person.tier)||((b.foil?1:0)-(a.foil?1:0))||(b.person.score-a.person.score));
+    const cardsHtml=allResults.map(item=>`
+      <button type="button" class="furnace-pick" data-row-open-view="${safe(item.key)}">
+        <span>${item.foil==='shatter'?'💎 ':item.foil==='cracked'?'❖ ':item.foil==='holo'?'✦ ':''}${safe(nameOf(item.person))}</span>
+        <em>${RARITIES[item.person.tier].key} · ${item.person.score}</em>
+      </button>
+    `).join('');
+    dialog.classList.add('cyber-wide-dialog');
+    openDialog(`🎲 ${rowKind==='apex'?'珍贵卡包':'基础卡包'}随机 ${packRuns.length} 连开战果`, `
+      <div class="cyber-panel">
+        <div class="cyber-id-bar"><span>消耗卡包：${safe(packSummary)}</span><b>共得 ${allResults.length} 张</b></div>
+        <div class="row-open-summary-grid">${cardsHtml}</div>
+      </div>
+    `);
+  };
+
+  overlay.addEventListener('click',e=>{
+    const inspect=e.target.closest('[data-fan-inspect]');
+    if(inspect){
+      const k=inspect.dataset.fanInspect;
+      cleanupOverlay();
+      const p=loadCollectedPerson(k);
+      if(p)renderPerson(p,'home',false);
+      return;
+    }
+    if(e.target.closest('[data-fan-summary]')){showSummaryDialog();return;}
+    if(e.target.closest('[data-fan-close]')){cleanupOverlay();}
+  });
+
+  // 1. 折扇从左到右依次展开入场
+  const fanStep=packRuns.length>5?38:56;
+  items.forEach((el,idx)=>{
+    timers.push(setTimeout(()=>{
+      el.classList.add('is-fanned');
+      sfx('tick');
+    },40+idx*fanStep));
+  });
+
+  // 2. 折扇展平后，按严格单调递减时长依次撕包 + 原版粒子爆散与音效
+  let cursorMs=40+items.length*fanStep+280;
+  items.forEach((el,idx)=>{
+    const run=packRuns[idx];
+    const dur=stepDurations[idx];
+    const tier=run.best.person.tier;
+    timers.push(setTimeout(()=>{
+      const statusEl=document.getElementById('fanOpenStatus');
+      if(statusEl)statusEl.textContent=`✨ 正在开启第 ${idx+1} / ${packRuns.length} 包（${run.packName}）…`;
+      el.classList.add('is-opening');
+      sfx('tear');
+      const rect=el.getBoundingClientRect();
+      const cx=rect.x+rect.width/2,cy=rect.y+rect.height/2;
+      timers.push(setTimeout(()=>{
+        el.classList.remove('is-opening');
+        el.classList.add('is-revealed');
+        const pCv=el.querySelector('canvas[data-fan-portrait]');
+        if(pCv)portrait(pCv,run.best.person);
+        floatDots(cx,cy,tier,tier>=3?28:14,tier>=3?72:46);
+        sfx('reveal',tier);
+        if(tier>=3){
+          const fl=byId('flash');
+          if(fl){fl.classList.remove('go');void fl.offsetWidth;fl.classList.add('go');}
+        }
+      },Math.min(240,Math.round(dur*0.48))));
+    },cursorMs));
+    cursorMs+=dur;
+  });
+
+  // 3. 全部开完亮出操作栏
+  timers.push(setTimeout(()=>{
+    const statusEl=document.getElementById('fanOpenStatus');
+    if(statusEl)statusEl.textContent=`🎉 ${packRuns.length} 连开包完成（共获得 ${allResults.length} 张档案）！`;
+    const actionsEl=document.getElementById('fanOpenActions');
+    if(actionsEl){
+      actionsEl.innerHTML=`
+        <button type="button" class="arc-btn seal" data-fan-summary>📋 查看全部战果汇总 (${allResults.length}张)</button>
+        <button type="button" class="arc-btn primary" data-fan-close>✓ 完成返回</button>
+      `;
+    }
+  },cursorMs+140));
 }
 trayWrap.addEventListener('click',event=>{
   const qBtn=event.target.closest('[data-row-random-open]');
