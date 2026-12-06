@@ -2297,12 +2297,17 @@ dialog.cyber-wide-dialog {
 .pet-vandal-ink {
   position: fixed;
   z-index: 9380;
-  width: 148px;
-  height: 148px;
+  width: 156px;
+  height: 156px;
   pointer-events: none;
-  opacity: 0.84;
+  opacity: 0.86;
   filter: drop-shadow(0 6px 12px rgba(20, 14, 28, 0.35));
   animation: inkSplashPop 0.32s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.pet-vandal-ink svg {
+  width: 100% !important;
+  height: 100% !important;
+  display: block !important;
 }
 
 /* 哈基米专属：霓虹猫爪三连抓痕 */
@@ -2536,11 +2541,11 @@ dialog.cyber-wide-dialog {
   position: relative;
 }
 
-/* 右上角快捷悬浮栏（开关 + 奖杯） */
+/* 紧贴右边框纵列快捷栏（开关 -> 奖杯 -> 市场 -> 竞技） */
 .top-right-dock {
   position: fixed;
-  top: 14px;
-  right: 18px;
+  top: 108px;
+  right: 0;
   z-index: 44;
   display: flex;
   flex-direction: column;
@@ -2548,27 +2553,29 @@ dialog.cyber-wide-dialog {
 }
 
 .top-right-dock .top-dock-pill {
+  position: relative;
   display: inline-flex;
   flex-direction: row;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 82px;
-  height: 38px;
-  padding: 0 12px 0 8px;
-  border-radius: 999px;
+  justify-content: flex-start;
+  gap: 5px;
+  min-width: 76px;
+  height: 36px;
+  padding: 0 10px 0 8px;
+  border-radius: 14px 0 0 14px;
   border: 1px solid var(--arc-gold-soft, #dcbd84);
+  border-right: none;
   background: rgba(251, 247, 238, 0.96);
   color: var(--arc-ink, #221b25);
-  box-shadow: 0 6px 16px -10px rgba(48, 30, 12, 0.35);
-  font-size: 12.5px;
+  box-shadow: -4px 6px 14px -8px rgba(48, 30, 12, 0.35);
+  font-size: 12px;
   font-weight: 700;
   cursor: pointer;
   transition: transform 0.14s ease, border-color 0.18s ease, background 0.18s ease;
 }
 
 .top-right-dock .top-dock-pill:hover {
-  transform: translateY(-1px);
+  transform: translateX(-2px);
   border-color: var(--arc-gold, #96672c);
   background: #fff9ec;
 }
@@ -3046,23 +3053,24 @@ dialog.cyber-wide-dialog {
 }
 
 @media (max-width: 560px) {
-  /* 0. 手机端：右上角开关/奖杯收拢横排，左侧迷你招财🐯机更小巧不挡大字 */
+  /* 0. 手机端：开关/奖杯/市场/竞技同样紧贴右边框纵列摆放，绝不挡欧皇速报 */
   .top-right-dock {
-    top: 8px;
-    right: 48px;
-    flex-direction: row;
-    gap: 5px;
+    top: 108px;
+    right: 0;
+    flex-direction: column;
+    gap: 6px;
   }
   .top-right-dock .top-dock-pill {
-    min-width: 0;
-    height: 30px;
-    padding: 0 8px 0 6px;
+    min-width: 62px;
+    height: 31px;
+    padding: 0 7px 0 6px;
     font-size: 11px;
     gap: 3px;
+    border-radius: 12px 0 0 12px;
   }
   .top-right-dock .top-dock-pill .entry-icon {
-    width: 18px;
-    height: 18px;
+    width: 17px;
+    height: 17px;
   }
   .cyber-slot-pill {
     top: 14px;
@@ -3103,7 +3111,7 @@ dialog.cyber-wide-dialog {
   }
   .shared-dock .home-entries,
   .home-entries {
-    grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
     gap: 1px !important;
   }
   .shared-dock .entry,
@@ -3337,8 +3345,8 @@ dialog.cyber-wide-dialog {
     font-size: 11px;
   }
   .pet-vandal-ink {
-    width: 104px;
-    height: 104px;
+    width: 118px;
+    height: 118px;
   }
   .pet-vandal-claw {
     width: 148px;
@@ -4713,6 +4721,45 @@ dialog.cyber-wide-dialog {
   flex-wrap: wrap;
   justify-content: center;
   min-height: 40px;
+}
+.fan-rare-callout {
+  position: fixed;
+  left: 50%;
+  top: 44%;
+  transform: translate(-50%, -50%) scale(0.8);
+  z-index: 120;
+  padding: 10px 22px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  pointer-events: none;
+  white-space: nowrap;
+  animation: fanRarePop 0.85s cubic-bezier(0.18, 1.25, 0.3, 1) forwards;
+}
+.fan-rare-callout.tier-2 {
+  background: linear-gradient(90deg, #4c1d95, #7e22ce);
+  color: #f3e8ff;
+  border: 2px solid #d8b4fe;
+  box-shadow: 0 0 24px rgba(168, 85, 247, 0.72);
+}
+.fan-rare-callout.tier-3 {
+  background: linear-gradient(90deg, #92400e, #d97706, #b45309);
+  color: #fef3c7;
+  border: 2px solid #fde047;
+  box-shadow: 0 0 32px rgba(245, 158, 11, 0.85);
+}
+.fan-rare-callout.tier-4 {
+  background: linear-gradient(90deg, #7f1d1d, #dc2626, #991b1b);
+  color: #fff5c2;
+  border: 2px solid #fde047;
+  box-shadow: 0 0 42px rgba(239, 68, 68, 0.95);
+}
+@keyframes fanRarePop {
+  0% { opacity: 0; transform: translate(-50%, -44%) scale(0.55); }
+  22% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+  75% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -56%) scale(0.95); }
 }
 
 @media (max-width: 560px) {

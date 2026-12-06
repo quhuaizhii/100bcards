@@ -6195,12 +6195,14 @@ function openRandomRowPacks(rowKind,targetCount){
     },40+idx*fanStep));
   });
 
-  // 2. 折扇展平后，按严格单调递减时长依次撕包 + 原版粒子爆散与音效
+  // 2. 折扇展平后，按严格单调递减时长依次撕包；开出 SR/SSR/UR 时额外插入原版高稀有度特效（不计入 0.66/0.44 基准时长）
   let cursorMs=40+items.length*fanStep+280;
   items.forEach((el,idx)=>{
     const run=packRuns[idx];
     const dur=stepDurations[idx];
     const tier=run.best.person.tier;
+    // SR/SSR/UR 额外高稀有度演出时长（独立于 0.66/0.44 之外）
+    const extraRareMs=tier===4?1550:tier===3?920:tier===2?540:0;
     timers.push(setTimeout(()=>{
       const statusEl=document.getElementById('fanOpenStatus');
       if(statusEl)statusEl.textContent=`✨ 正在开启第 ${idx+1} / ${packRuns.length} 包（${run.packName}）…`;
@@ -6213,15 +6215,29 @@ function openRandomRowPacks(rowKind,targetCount){
         el.classList.add('is-revealed');
         const pCv=el.querySelector('canvas[data-fan-portrait]');
         if(pCv)portrait(pCv,run.best.person);
-        floatDots(cx,cy,tier,tier>=3?28:14,tier>=3?72:46);
-        sfx('reveal',tier);
-        if(tier>=3){
+        if(tier>=2){
+          // 播放原版 SR/SSR/UR 专属高稀有度粒子潮、闪屏、UR 全屏终极开屏
+          floatDots(cx,cy,tier,tier===4?76:tier===3?52:32,tier===4?150:tier===3?118:86);
+          sfx('reveal',tier);
           const fl=byId('flash');
-          if(fl){fl.classList.remove('go');void fl.offsetWidth;fl.classList.add('go');}
+          if(fl&&tier>=3){fl.classList.remove('go');void fl.offsetWidth;fl.classList.add('go');}
+          if(tier===4){
+            const sp=byId('urSplash'),ry=byId('rays');
+            if(sp){sp.classList.remove('go');void sp.offsetWidth;sp.classList.add('go');}
+            if(ry){ry.classList.remove('go');void ry.offsetWidth;ry.classList.add('go');}
+          }
+          const callout=document.createElement('div');
+          callout.className=`fan-rare-callout tier-${tier}`;
+          callout.textContent=`✨ [${RARITIES[tier].key}] ${nameOf(run.best.person)}！`;
+          overlay.appendChild(callout);
+          setTimeout(()=>callout.remove(),tier===4?1400:tier===3?860:520);
+        }else{
+          floatDots(cx,cy,tier,14,46);
+          sfx('reveal',tier);
         }
       },Math.min(240,Math.round(dur*0.48))));
     },cursorMs));
-    cursorMs+=dur;
+    cursorMs+=dur+extraRareMs;
   });
 
   // 3. 全部开完亮出操作栏
