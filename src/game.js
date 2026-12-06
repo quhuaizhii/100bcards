@@ -7035,6 +7035,7 @@ const cyberController = initCyberFeatures({
   sfx,
   safe,
   nameOf,
+  portrait,
   openDialog,
   navigationLocked,
   loadCollectedPerson,
