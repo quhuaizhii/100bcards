@@ -397,13 +397,47 @@ export function initCyberFeatures(api) {
     if (add <= 0) return;
     if (fromDraw) {
       const buffs = getShowcaseBuffs().totals;
-      if (buffs.slotEnergyPct > 0) add = add * (1 + buffs.slotEnergyPct / 100);
+      if (buffs.slotEnergyPct !== 0) add = add * Math.max(0.2, 1 + buffs.slotEnergyPct / 100);
     }
     const finalAdd = Math.max(1, Math.round(add));
     const cyber = ensureCyber();
     if (!cyber.slot) cyber.slot = { energy: 0, feverUntil: 0, wins: 0, losses: 0, testEnergyDone: true };
     cyber.slot.energy = (cyber.slot.energy || 0) + finalAdd; // 累计无上限
     syncToolbarState();
+  }
+
+  function triggerShowcaseCurses() {
+    const buffs = getShowcaseBuffs().totals;
+    const cyber = ensureCyber();
+    const save = api.getSave();
+    // 1. 负面词条【手滑卖卡】：小概率随机弄丢 1 张非收藏、非特效的普通 N/R 卡
+    if (buffs.loseCardChance > 0 && Math.random() < buffs.loseCardChance) {
+      const favSet = new Set(save.favorites || []);
+      const victims = (save.keys || []).filter((k) => {
+        if (favSet.has(k) || cyber.foils?.[k]) return false;
+        const p = api.loadCollectedPerson(k);
+        return p && p.tier <= 1;
+      });
+      if (victims.length > 0) {
+        const dropKey = victims[Math.floor(Math.random() * victims.length)];
+        const dropPerson = api.loadCollectedPerson(dropKey);
+        const idx = save.keys.indexOf(dropKey);
+        if (idx >= 0) {
+          save.keys.splice(idx, 1);
+          api.storeSave();
+          showToast(`💀 触发负面词条【手滑卖卡】！不小心弄丢了普通卡「${dropPerson ? api.nameOf(dropPerson) : dropKey}」…`);
+        }
+      }
+    }
+    // 2. 负面词条【天谴之人】：小概率被偷走 5% 虎机能量
+    if (buffs.stealEnergyChance > 0 && Math.random() < buffs.stealEnergyChance) {
+      if (cyber.slot && cyber.slot.energy >= 5) {
+        cyber.slot.energy = Math.max(0, cyber.slot.energy - 5);
+        api.storeSave();
+        syncToolbarState();
+        showToast('⚡ 触发负面词条【天谴之人】！遭雷劈偷走了 5% 时空🐯机能量！');
+      }
+    }
   }
 
   function getActiveShowcaseKeys() {
@@ -1841,13 +1875,15 @@ export function initCyberFeatures(api) {
     container.hidden = false;
 
     const summaryChips = [];
-    if (totals.slotEnergyPct > 0) summaryChips.push(`🐯 虎机充能 +${totals.slotEnergyPct}%`);
-    if (totals.furnaceRatePct > 0) summaryChips.push(`🔥 炼丹特效 +${totals.furnaceRatePct}%`);
-    if (totals.naturalShatterPct > 0) summaryChips.push(`💎 自然碎闪 +${totals.naturalShatterPct}%`);
-    if (totals.arenaPowerPct > 0) summaryChips.push(`⚔️ 斗兽战力 +${totals.arenaPowerPct}%`);
+    if (totals.slotEnergyPct !== 0) summaryChips.push(`🐯 虎机充能 ${totals.slotEnergyPct > 0 ? '+' : ''}${totals.slotEnergyPct}%`);
+    if (totals.furnaceRatePct !== 0) summaryChips.push(`🔥 炼丹特效 ${totals.furnaceRatePct > 0 ? '+' : ''}${totals.furnaceRatePct}%`);
+    if (totals.naturalShatterPct !== 0) summaryChips.push(`💎 自然碎闪 ${totals.naturalShatterPct > 0 ? '+' : ''}${totals.naturalShatterPct}%`);
+    if (totals.arenaPowerPct !== 0) summaryChips.push(`⚔️ 斗兽战力 ${totals.arenaPowerPct > 0 ? '+' : ''}${totals.arenaPowerPct}%`);
     if (totals.arenaNoDodge) summaryChips.push(`🎯 斗兽必中`);
     if (totals.petExtraPack > 0) summaryChips.push(`🐾 乱入送包 +${totals.petExtraPack}`);
-    if (totals.raceScoreBonus > 0) summaryChips.push(`🏆 竞技总分 +${totals.raceScoreBonus}`);
+    if (totals.raceScoreBonus !== 0) summaryChips.push(`🏆 竞技总分 ${totals.raceScoreBonus > 0 ? '+' : ''}${totals.raceScoreBonus}`);
+    if (totals.loseCardChance > 0) summaryChips.push(`💀 手滑丢卡 ${(totals.loseCardChance * 100).toFixed(1)}%`);
+    if (totals.stealEnergyChance > 0) summaryChips.push(`⚡ 天谴偷能 ${(totals.stealEnergyChance * 100).toFixed(1)}%`);
     const extraBoxes = [...totals.dailyBoxMap.values()].reduce((a, b) => a + b, 0);
     if (extraBoxes > 0) summaryChips.push(`🎁 日产额外盒子 +${extraBoxes}/天`);
 
@@ -3966,6 +4002,7 @@ export function initCyberFeatures(api) {
     paintBreakthroughPortrait,
     openLimitBreakModal,
     getShowcaseBuffs,
+    triggerShowcaseCurses,
     setRaceTickerMode,
     pushLiveTickerEvent,
     showChainCertificate,

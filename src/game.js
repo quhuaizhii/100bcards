@@ -4669,22 +4669,26 @@ function startLenticular(box){
   requestAnimationFrame(step);
 }
 function tiltCard(event){
-  const bounds=card.getBoundingClientRect();
+  // 使用静止的外层容器 cardStage 计算坐标，彻底消除边缘倾斜缩进导致的抽搐抖动
+  const bounds=cardStage.getBoundingClientRect();
+  if(!bounds.width||!bounds.height)return;
   const x=clamp((event.clientX-bounds.x)/bounds.width,0,1),y=clamp((event.clientY-bounds.y)/bounds.height,0,1);
   clearTimeout(restTimer);card.classList.remove('rest');card.classList.add('tilting');
-  card.style.setProperty('--ry',((x-.5)*13).toFixed(2)+'deg');
-  card.style.setProperty('--rx',((.5-y)*8).toFixed(2)+'deg');
-  card.style.setProperty('--mx',(120-x*150).toFixed(1)+'%');
+  card.style.setProperty('--ry',((x-.5)*14).toFixed(2)+'deg');
+  card.style.setProperty('--rx',((.5-y)*10).toFixed(2)+'deg');
+  card.style.setProperty('--mx',(x*100).toFixed(1)+'%');
+  card.style.setProperty('--my',(y*100).toFixed(1)+'%');
+  card.style.setProperty('--foil-ang',Math.round(95+x*46)+'deg');
 }
 let restTimer=0;
 function resetTilt(){
   if(!card.classList.contains('tilting'))return;
   card.classList.remove('tilting');card.classList.add('rest');
-  for(const name of ['--rx','--ry','--mx'])card.style.removeProperty(name);
+  for(const name of ['--rx','--ry','--mx','--my','--foil-ang'])card.style.removeProperty(name);
   clearTimeout(restTimer);restTimer=setTimeout(()=>card.classList.remove('rest'),460);
 }
-card.addEventListener('pointermove',event=>{if(!mobileRender&&!motion.matches&&screen==='result'&&!event.buttons&&!cardStage.classList.contains('advancing'))tiltCard(event);});
-for(const type of ['pointerleave','pointerup','pointercancel'])card.addEventListener(type,resetTilt);
+cardStage.addEventListener('pointermove',event=>{if(!mobileRender&&!motion.matches&&screen==='result'&&!event.buttons&&!cardStage.classList.contains('advancing'))tiltCard(event);});
+for(const type of ['pointerleave','pointerup','pointercancel'])cardStage.addEventListener(type,resetTilt);
 
 const PACK_GLOW=[[.72,.78,.9],[.25,.5,1],[.6,.35,1],[1,.62,.15],[1,.55,.8]];
 function setTear(value){
@@ -4853,6 +4857,7 @@ function collectCard(who,queue,sim=false){
       cyberController?.rollNaturalShatter?.(who,key);
     }
     cyberController?.addSlotEnergy?.(1, true);
+    cyberController?.triggerShowcaseCurses?.();
     cyberController?.syncCollectionMilestones?.();
   }
   save.wishHistory=rememberWish(save.wishHistory,who.wishId);
@@ -5685,8 +5690,6 @@ function resetFoilTilt(el){
   el.style.setProperty('--foil-ang','118deg');
 }
 const isFoilEl=el=>el&&(el.classList.contains('cyber-foil-shatter')||el.classList.contains('cyber-foil-holo')||el.classList.contains('cyber-foil-cracked'));
-card.addEventListener('pointermove',event=>{if(isFoilEl(card))applyFoilTilt(card,event,9);});
-card.addEventListener('pointerleave',()=>{if(isFoilEl(card))resetFoilTilt(card);});
 let activeTiltBinder=null;
 byId('binderList')?.addEventListener('pointermove',event=>{
   const item=event.target.closest('.binder-card');

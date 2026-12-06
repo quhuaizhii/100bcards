@@ -1471,30 +1471,39 @@ dialog.cyber-wide-dialog {
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
-  gap: 5px !important;
+  gap: 4px !important;
   flex-wrap: nowrap !important;
   min-height: 24px !important;
+  padding: 0 10px 8px !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
 }
 
 .binder-portrait-meta .serial,
 .binder-portrait-meta .serial-flip-wrap {
-  flex: 0 1 auto !important;
+  flex: 1 1 auto !important;
   min-width: 0 !important;
   white-space: nowrap !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
-  font-size: 9.5px !important;
-  letter-spacing: 0 !important;
+  font-size: 9px !important;
+  letter-spacing: -0.02em !important;
 }
 
 .binder-portrait-meta .serial-flip {
-  font-size: 9.5px !important;
-  padding: 1px 6px !important;
+  font-size: 8.8px !important;
+  padding: 1px 5px !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
 }
 
 .binder-portrait-meta .card-grade {
   flex: 0 0 auto !important;
   white-space: nowrap !important;
+  font-size: 9.5px !important;
+  padding: 2px 7px !important;
+  margin-right: 0 !important;
 }
 
 .cyber-foil-badge.holo {
@@ -4101,6 +4110,21 @@ dialog.cyber-wide-dialog {
   color: #fff3b0;
   box-shadow: 0 0 10px rgba(255, 130, 224, 0.45);
 }
+.lb-affix-pill.curse {
+  border-color: #c83e3e;
+  background: linear-gradient(90deg, #fff0f0, #fde2e2);
+  color: #8b1616;
+}
+.showcase-affix-board .lb-affix-pill.curse {
+  background: linear-gradient(90deg, rgba(128, 22, 22, 0.68), rgba(78, 14, 18, 0.72));
+  border-color: rgba(255, 118, 118, 0.55);
+  color: #ffd0d0;
+}
+.lb-mini-tag.curse {
+  background: #fde2e2;
+  color: #8b1616;
+  border-color: #d65a5a;
+}
 .lb-affix-pill small {
   font-size: 11px;
   opacity: 0.88;
@@ -4169,13 +4193,13 @@ dialog.cyber-wide-dialog {
   color: #553108;
 }
 
-/* ===== 游戏王 MD 镜碎（左卡 Canvas 程序化碎裂水晶 + CSS 追光） ===== */
-.card.cyber-foil-shatter.has-md-foil .portrait::before,
-.card.cyber-foil-shatter.has-md-foil .portrait::after,
-.card.cyber-foil-shatter.has-md-foil .card-inner::before,
-.card.cyber-foil-shatter.has-md-foil .card-inner::after,
-.binder-card.cyber-foil-shatter.has-md-foil::before,
-.binder-card.cyber-foil-shatter.has-md-foil::after {
+/* ===== 游戏王 MD 三档全息（✦ 闪卡 / ❖ 碎卡 / 💎 碎闪）Canvas 镀层 ===== */
+.card.has-md-foil .portrait::before,
+.card.has-md-foil .portrait::after,
+.card.has-md-foil .card-inner::before,
+.card.has-md-foil .card-inner::after,
+.binder-card.has-md-foil::before,
+.binder-card.has-md-foil::after {
   display: none !important;
 }
 

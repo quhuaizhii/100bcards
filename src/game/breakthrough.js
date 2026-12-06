@@ -41,6 +41,40 @@ export const BREAKTHROUGH_AFFIXES = [
   { id: 'paramecium', name: '草履虫看了都摇头', rarity: 'fun', effectType: 'slot_energy_pct', value: 30, desc: '抽象能量注入，时空🐯机充能 +30%' },
   { id: 'thirty_years', name: '三十年河东', rarity: 'purple', effectType: 'arena_power_pct', value: 25, desc: '莫欺少年穷，斗兽场全队战力 +25%' },
   { id: 'call_this_hist', name: '你管这叫历史人物', rarity: 'fun', effectType: 'race_score_bonus', value: 280, desc: '离大谱但分高，竞技房总分额外 +280' },
+  // 新增：经典游戏梗词条
+  { id: 'one_slash_999', name: '一刀999', rarity: 'gold', effectType: 'arena_power_pct', value: 32, desc: '是兄弟就来砍我，3v3 斗兽场全队战力 +32%' },
+  { id: 'genshin_start', name: '原神启动', rarity: 'purple', effectType: 'slot_energy_pct', value: 75, desc: '提瓦特能量注入，抽卡时空🐯机充能 +75%' },
+  { id: 'black_myth', name: '黑神话·直面天命', rarity: 'gold', effectType: 'furnace_rate_pct', value: 30, desc: '既见未来为何不拜，炼丹炉特效爆率 +30%' },
+  { id: 'sekiro_hesitate', name: '只狼·犹豫就会败北', rarity: 'purple', effectType: 'arena_power_pct', value: 26, desc: '打铁弹反，斗兽场全队战力 +26%' },
+  { id: 'bg3_nat20', name: '博德之门·骰子大成功', rarity: 'gold', effectType: 'natural_shatter_pct', value: 60, desc: '掷出自然 20！开包自然碎闪率 +60%' },
+  { id: 'mc_fortune3', name: 'MC·附魔时运III', rarity: 'gold', effectType: 'daily_box_plus', value: 1, desc: '时运拉满，该 UR 碎闪每天多产 1 个道具盒子' },
+  { id: 'hs_topdeck', name: '炉石·神抽狗', rarity: 'purple', effectType: 'race_score_bonus', value: 360, desc: '右手第一张永远是神抽，竞技房总分 +360' },
+  { id: 'souls_roll', name: '魂系·翻滚无敌帧', rarity: 'purple', effectType: 'arena_power_pct', value: 24, desc: '卡点翻滚躲一切，斗兽场全队战力 +24%' },
+  { id: 'hsr_bat', name: '星穹·银河球棒侠', rarity: 'fun', effectType: 'arena_power_pct', value: 20, desc: '规则就是用来打破的，斗兽场战力 +20%' },
+  { id: 'bush_sisters', name: '草丛三姐妹', rarity: 'fun', effectType: 'arena_no_dodge', value: 1, desc: '蹲草必中连招，3v3 斗兽场无视对面闪避' },
+  // 新增：网文小说梗词条
+  { id: 'terrifying_power', name: '此子恐怖如斯', rarity: 'gold', effectType: 'race_score_bonus', value: 420, desc: '斗帝强者倒吸一口凉气，竞技房总分 +420' },
+  { id: 'my_fate_mine', name: '我命由我不由天', rarity: 'gold', effectType: 'natural_shatter_pct', value: 55, desc: '逆天改命，开包自然碎闪变异率 +55%' },
+  { id: 'lotm_fool', name: '诡秘·愚者注视', rarity: 'gold', effectType: 'furnace_rate_pct', value: 28, desc: '不属于这个时代的愚者，炼丹特效爆率 +28%' },
+  { id: 'han_runner', name: '凡人·韩跑跑', rarity: 'purple', effectType: 'pet_extra_pack', value: 1, desc: '打不过就跑顺手顺包，三小只乱入多送 1 包' },
+  { id: 'zhetian_dragons', name: '遮天·九龙拉棺', rarity: 'gold', effectType: 'furnace_rate_pct', value: 32, desc: '九龙拉丹炉，炼丹特效爆率 +32%' },
+  { id: 'cultivate_ascend', name: '修仙·渡劫飞升', rarity: 'purple', effectType: 'slot_energy_pct', value: 80, desc: '引天雷充能，抽卡时空🐯机充能 +80%' },
+  { id: 'daogui_zwd', name: '道诡·坐忘道', rarity: 'fun', effectType: 'slot_energy_pct', value: 60, desc: '坐忘道专骗老虎机，抽卡充能 +60%' },
+  { id: 'dafeng_music', name: '大奉·勾栏听曲', rarity: 'purple', effectType: 'daily_box_plus', value: 1, desc: '白嫖摸鱼也能爆盒，该卡每日多产 1 个道具盒' },
+];
+
+// 20% 概率抽出的负面诅咒 / 整活 Debuff 词条（真实生效，增加肉鸽洗练博弈感！）
+export const CURSE_AFFIXES = [
+  { id: 'curse_slip_sell', name: '手滑卖卡', rarity: 'curse', isNegative: true, effectType: 'lose_card_chance', value: 0.015, desc: '【负面】每次抽卡有 1.5% 概率手滑弄丢图鉴里 1 张普通 N/R 卡（保护收藏与特效卡）' },
+  { id: 'curse_africa', name: '非洲酋长认证', rarity: 'curse', isNegative: true, effectType: 'natural_shatter_pct', value: -35, desc: '【负面】非气缠身，开包自然碎闪率 -35%' },
+  { id: 'curse_explode', name: '炸炉体质', rarity: 'curse', isNegative: true, effectType: 'furnace_rate_pct', value: -20, desc: '【负面】火候总炸，炼丹炉特效爆率 -20%' },
+  { id: 'curse_leak', name: '漏电充电宝', rarity: 'curse', isNegative: true, effectType: 'slot_energy_pct', value: -35, desc: '【负面】边充边漏，抽卡时空🐯机充能 -35%' },
+  { id: 'curse_weak', name: '虚弱·肾虚公子', rarity: 'curse', isNegative: true, effectType: 'arena_power_pct', value: -18, desc: '【负面】双腿发软，3v3 斗兽场全队战力 -18%' },
+  { id: 'curse_rage', name: '红温破防', rarity: 'curse', isNegative: true, effectType: 'arena_power_pct', value: -22, desc: '【负面】操作变形，3v3 斗兽场全队战力 -22%' },
+  { id: 'curse_scam', name: '坐忘道骗局', rarity: 'curse', isNegative: true, effectType: 'race_score_bonus', value: -250, desc: '【负面】被骗走家底，竞技房总分倒扣 -250' },
+  { id: 'curse_steal_en', name: '天谴之人', rarity: 'curse', isNegative: true, effectType: 'steal_energy_chance', value: 0.025, desc: '【负面】每次抽卡有 2.5% 概率遭天谴被偷走 5% 虎机能量' },
+  { id: 'curse_water', name: '氪金打水漂', rarity: 'curse', isNegative: true, effectType: 'furnace_rate_pct', value: -25, desc: '【负面】沉船预警，炼丹炉特效爆率 -25%' },
+  { id: 'curse_pig_mate', name: '猪队友光环', rarity: 'curse', isNegative: true, effectType: 'arena_power_pct', value: -15, desc: '【负面】带不动根本带不动，斗兽场全队战力 -15%' },
 ];
 
 export const MYTHIC_VARIANTS = [
@@ -48,7 +82,7 @@ export const MYTHIC_VARIANTS = [
   { id: 'dragon_link', name: '做题龙附体', rarity: 'mythic', effectType: 'cosmetic_dragon', value: 40, desc: '1% 终极变异！立绘长出紫金龙角星环，炼丹爆率 +40% 且竞技分 +400' },
 ];
 
-export const ALL_AFFIX_MAP = new Map([...BREAKTHROUGH_AFFIXES, ...MYTHIC_VARIANTS].map((a) => [a.id, a]));
+export const ALL_AFFIX_MAP = new Map([...BREAKTHROUGH_AFFIXES, ...CURSE_AFFIXES, ...MYTHIC_VARIANTS].map((a) => [a.id, a]));
 
 export function getAffixById(id) {
   return ALL_AFFIX_MAP.get(id) || null;
@@ -59,8 +93,12 @@ function pickUniqueAffixes(count = 3, allowMythic = true) {
   if (allowMythic && Math.random() < 0.01) {
     picked.push(MYTHIC_VARIANTS[Math.floor(Math.random() * MYTHIC_VARIANTS.length)]);
   }
-  const pool = BREAKTHROUGH_AFFIXES.slice();
-  while (picked.length < count && pool.length) {
+  const posPool = BREAKTHROUGH_AFFIXES.slice();
+  const negPool = CURSE_AFFIXES.slice();
+  while (picked.length < count && (posPool.length || negPool.length)) {
+    // 严格 20% 负面诅咒 / 80% 正面词条
+    const wantNeg = negPool.length > 0 && Math.random() < 0.20;
+    const pool = wantNeg ? negPool : (posPool.length ? posPool : negPool);
     const idx = Math.floor(Math.random() * pool.length);
     picked.push(pool.splice(idx, 1)[0]);
   }
@@ -168,6 +206,8 @@ export function aggregateShowcaseAffixes(cyber, activeUrKeys) {
     arenaNoDodge: false,
     petExtraPack: 0,
     raceScoreBonus: 0,
+    loseCardChance: 0,
+    stealEnergyChance: 0,
   };
   const hour = new Date().getHours();
   const isNight = hour >= 0 && hour < 5;
@@ -215,6 +255,12 @@ export function aggregateShowcaseAffixes(cyber, activeUrKeys) {
         case 'cosmetic_dragon':
           totals.furnaceRatePct += af.value;
           totals.raceScoreBonus += 400;
+          break;
+        case 'lose_card_chance':
+          totals.loseCardChance += af.value;
+          break;
+        case 'steal_energy_chance':
+          totals.stealEnergyChance += af.value;
           break;
         default:
           break;
