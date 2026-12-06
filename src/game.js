@@ -6817,7 +6817,6 @@ document.body.dataset.screen??=screen;
 // Retain the existing dry-streak achievement.
 if(!TROPHY_TRACKS.some(t=>t.id==='dry'))TROPHY_TRACKS.push(  {id:'dry',name:'非酋',goal:n=>`连续 ${n} 包只开出 N`,steps:[[8,TB],[12,TP],[16,TX]],value:s=>tn('dryMax')});
 trophyReady=true;
-checkTrophies(trophyFirstRun);
 if(!save.draws&&!save.keys.length&&pending&&pending.tier>0&&!packKind(save.currentPack).famous){pending=null;save.pending=null;createPending();}
 document.addEventListener('keydown',event=>{if(event.key==='Tab')document.body.classList.add('kbd');});document.addEventListener('pointerdown',()=>document.body.classList.remove('kbd'));
 
@@ -7132,7 +7131,7 @@ function getCollectionMilestones() {
   }
   return list;
 }
-const cyberController = initCyberFeatures({
+var cyberController = initCyberFeatures({
   getSave: () => save,
   storeSave,
   sfx,
@@ -7284,6 +7283,7 @@ const cyberController = initCyberFeatures({
   },
 });
 void cyberController;
+checkTrophies(trophyFirstRun);
 
 window.requestIdleCallback?.(prepareCardBackArt);
 
