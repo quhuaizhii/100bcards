@@ -1572,10 +1572,11 @@ export function initCyberFeatures(api) {
     strip.style.transform = 'translateX(0px)';
     strip.innerHTML = cells.join('');
 
-    const cellStride = 124; // 116px + 8px gap
-    const vpWidth = viewport.clientWidth || 680;
-    const jitter = Math.round((Math.random() - 0.5) * 64);
-    const targetX = winIdx * cellStride + 58 - vpWidth / 2 + jitter;
+    const firstCellW = strip.firstElementChild?.getBoundingClientRect().width || 116;
+    const cellStride = firstCellW + 8; // 动态兼容桌面 116px 与手机 94px
+    const vpWidth = viewport.clientWidth || 340;
+    const jitter = Math.round((Math.random() - 0.5) * (firstCellW * 0.48));
+    const targetX = winIdx * cellStride + firstCellW / 2 - vpWidth / 2 + jitter;
 
     void strip.offsetWidth;
     strip.style.transition = 'transform 4.1s cubic-bezier(0.08, 0.85, 0.14, 1)';
@@ -2526,12 +2527,13 @@ export function initCyberFeatures(api) {
     const DURATION_MS = 2 * 60 * 1000;
     const endAt = Date.now() + DURATION_MS;
 
+    const stageW = pet.isHidden ? (window.innerWidth <= 560 ? 206 : 272) : (window.innerWidth <= 560 ? 158 : 224);
     const fromLeft = Math.random() < 0.5;
-    const startX = fromLeft ? -260 : window.innerWidth + 40;
+    const startX = fromLeft ? -(stageW + 30) : window.innerWidth + 30;
     const targetX = fromLeft
-      ? Math.max(24, Math.min(180, window.innerWidth * 0.14))
-      : Math.max(24, window.innerWidth - 290);
-    const startY = Math.max(88, Math.min(window.innerHeight - 320, Math.round(window.innerHeight * (0.3 + Math.random() * 0.25))));
+      ? Math.max(10, Math.min(120, Math.round(window.innerWidth * 0.08)))
+      : Math.max(10, window.innerWidth - stageW - 14);
+    const startY = Math.max(76, Math.min(window.innerHeight - 250, Math.round(window.innerHeight * (0.3 + Math.random() * 0.22))));
 
     const el = document.createElement('div');
     el.className = `cyber-pet-stage${pet.isHidden ? ' pet-hidden' : ''}`;
@@ -2740,11 +2742,12 @@ export function initCyberFeatures(api) {
 
       if (act === 'run') {
         const curLeft = parseFloat(el.style.left) || targetX;
+        const maxLeft = Math.max(10, window.innerWidth - stageW - 12);
         const preferRight = curLeft < window.innerWidth / 2;
         const nx = preferRight
-          ? Math.max(24, window.innerWidth - 280 - Math.random() * 120)
-          : Math.max(24, 24 + Math.random() * 120);
-        const ny = Math.max(84, Math.min(window.innerHeight - 310, Math.round(90 + Math.random() * (window.innerHeight - 400))));
+          ? Math.max(10, maxLeft - Math.random() * Math.min(80, maxLeft * 0.3))
+          : Math.min(maxLeft, 10 + Math.random() * Math.min(80, maxLeft * 0.3));
+        const ny = Math.max(68, Math.min(window.innerHeight - 245, Math.round(74 + Math.random() * Math.max(80, window.innerHeight - 330))));
         el.style.setProperty('--pet-dir', nx >= curLeft ? '1' : '-1');
         setPetActionClass(el, 'pet-running');
         el.classList.add('moving');

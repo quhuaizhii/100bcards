@@ -2517,15 +2517,263 @@ dialog.cyber-wide-dialog {
 }
 
 @media (max-width: 560px) {
-  .furnace-altar { height: 340px; }
-  .furnace-center { width: 152px; height: 152px; }
-  .furnace-center img.furnace-body { width: 140px; height: 140px; }
-  .furnace-flame-wrap { width: 196px; height: 196px; }
-  .furnace-slot { width: 92px; min-height: 50px; font-size: 11px; }
-  .furnace-slot.pos-1 { right: 8px; top: 108px; }
-  .furnace-slot.pos-4 { left: 8px; top: 108px; }
-  .furnace-slot.pos-2 { right: 20px; bottom: 20px; }
-  .furnace-slot.pos-3 { left: 20px; bottom: 20px; }
+  /* 1. 底栏 8 项主入口在手机竖屏保持一字排开不折行 */
+  #sharedDock,
+  .shared-dock {
+    max-width: 100% !important;
+    padding-left: 4px !important;
+    padding-right: 4px !important;
+  }
+  .shared-dock .home-entries,
+  .home-entries {
+    grid-template-columns: repeat(8, minmax(0, 1fr)) !important;
+    gap: 1px !important;
+  }
+  .shared-dock .entry,
+  .entry {
+    height: 48px;
+    padding: 3px 0 2px;
+    font-size: 9.5px;
+    letter-spacing: 0 !important;
+  }
+  .shared-dock .entry .entry-icon,
+  .entry-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+  }
+  .shared-dock .entry .entry-icon svg,
+  .entry-icon svg {
+    width: 15px;
+    height: 15px;
+  }
+  .cyber-entry-badge {
+    min-width: 14px;
+    height: 14px;
+    font-size: 9px;
+    line-height: 14px;
+    top: -4px;
+    right: -4px;
+  }
+
+  /* 2. 顶部欧皇速报横幅紧凑化 */
+  .cyber-ticker {
+    width: calc(100% - 14px);
+    height: 36px;
+    min-height: 36px;
+    max-height: 36px;
+    padding: 0 8px;
+    gap: 6px;
+    font-size: 11px;
+  }
+  .cyber-ticker-tag {
+    padding: 1px 5px;
+    font-size: 9.5px;
+  }
+  .cyber-suck-btn {
+    padding: 3px 7px;
+    font-size: 10.5px;
+  }
+
+  /* 3. 主页金字塔双排卡包托盘手机适配 */
+  .tray-wrap.tray-pyramid {
+    gap: 5px;
+  }
+  .tray-shell-apex {
+    max-width: min(88vw, 290px) !important;
+  }
+  .tray-shell-base {
+    max-width: min(96vw, 400px) !important;
+  }
+  .tray-art {
+    width: 44px;
+    height: 60px;
+  }
+
+  /* 4. 宽弹窗手机满屏化 */
+  dialog.cyber-wide-dialog {
+    width: calc(100vw - 16px) !important;
+    max-height: 90dvh !important;
+    border-radius: 16px !important;
+  }
+
+  /* 5. 炼丹炉手机端尺寸与五槽防重叠 */
+  .furnace-altar {
+    height: 296px;
+  }
+  .furnace-magic-img {
+    width: 244px;
+    height: 244px;
+  }
+  .furnace-center {
+    width: 132px;
+    height: 132px;
+  }
+  .furnace-center img.furnace-body {
+    width: 124px;
+    height: 124px;
+  }
+  .furnace-flame-wrap {
+    width: 176px;
+    height: 176px;
+  }
+  .furnace-slot {
+    width: 78px;
+    min-height: 44px;
+    padding: 4px 4px;
+    font-size: 10.5px;
+    border-radius: 9px;
+  }
+  .furnace-slot.pos-0 { top: 8px; }
+  .furnace-slot.pos-1 { right: 6px; top: 96px; }
+  .furnace-slot.pos-4 { left: 6px; top: 96px; }
+  .furnace-slot.pos-2 { right: 14px; bottom: 26px; }
+  .furnace-slot.pos-3 { left: 14px; bottom: 26px; }
+  .furnace-tier-tabs {
+    gap: 4px;
+  }
+  .furnace-tier-btn {
+    padding: 5px 2px;
+    font-size: 11px;
+    gap: 3px;
+  }
+  .furnace-tier-btn em {
+    font-size: 9.5px;
+    padding: 0 4px;
+  }
+  .furnace-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .furnace-actions .arc-btn {
+    padding: 7px 6px;
+    font-size: 12px;
+  }
+  .furnace-odds {
+    gap: 4px;
+    font-size: 11px;
+  }
+  .furnace-odds span {
+    padding: 2px 6px;
+  }
+
+  /* 6. 背包与 CS:GO 滚轮手机端适配 */
+  .bag-grid {
+    grid-template-columns: 1fr;
+  }
+  .csgo-viewport {
+    height: 94px;
+  }
+  .csgo-cell {
+    flex: 0 0 94px;
+    height: 76px;
+    padding: 5px 4px;
+    font-size: 10px;
+  }
+  .csgo-cell span {
+    font-size: 20px;
+  }
+
+  /* 7. 图鉴、殿堂展柜与奖杯手机端适配 */
+  .binder-tabs button {
+    font-size: 11.5px !important;
+    padding: 0 8px !important;
+  }
+  .binder-foil-filter {
+    gap: 4px;
+  }
+  .binder-foil-btn {
+    padding: 3px 8px;
+    font-size: 11px;
+  }
+  .binder-portrait-meta .serial,
+  .binder-portrait-meta .serial-flip-wrap,
+  .binder-portrait-meta .serial-flip {
+    font-size: 8.5px !important;
+  }
+  .showcase-grid {
+    grid-template-columns: 1fr;
+  }
+  .trophy-claim-bar {
+    flex-wrap: wrap;
+    padding: 9px 11px;
+    font-size: 12px;
+  }
+  .trophy-claim-bar .arc-btn {
+    width: 100%;
+  }
+  .cyber-t-reward {
+    font-size: 9.5px;
+    padding: 1px 6px;
+  }
+  .cyber-t-claim-btn {
+    padding: 5px 10px;
+    font-size: 11px;
+  }
+
+  /* 8. 斗兽场手机端紧凑化 */
+  .mm-hud {
+    padding: 8px;
+    gap: 5px;
+  }
+  .mm-side-title {
+    font-size: 9.5px;
+  }
+  .mm-quad {
+    font-size: 9px;
+  }
+
+  /* 9. 三小只乱入手机端缩小尺寸，避免遮挡操作 */
+  .cyber-pet-stage {
+    width: 158px;
+  }
+  .cyber-pet-stage.pet-hidden {
+    width: 206px;
+  }
+  .cyber-pet-bubble {
+    max-width: 172px;
+    padding: 5px 8px;
+    font-size: 10.5px;
+  }
+  .cyber-pet-avatar-wrap {
+    width: 108px;
+    height: 108px;
+  }
+  .cyber-pet-img {
+    width: 102px;
+    height: 102px;
+  }
+  .cyber-pet-stage.pet-hidden .cyber-pet-avatar-wrap {
+    width: 192px;
+    height: 148px;
+  }
+  .cyber-pet-stage.pet-hidden .cyber-pet-img {
+    width: 186px;
+    height: 142px;
+  }
+  .cyber-pet-hud {
+    padding: 5px 7px;
+    font-size: 10px;
+  }
+  .cyber-pet-hud-top strong {
+    font-size: 11px;
+  }
+  .pet-vandal-ink {
+    width: 104px;
+    height: 104px;
+  }
+  .pet-vandal-claw {
+    width: 148px;
+    height: 148px;
+  }
+  .pet-vandal-math {
+    font-size: 10.5px;
+    padding: 6px 9px;
+  }
+  .pet-vandal-flood {
+    height: 98px;
+  }
 }
 
 @keyframes shatterDrift {
