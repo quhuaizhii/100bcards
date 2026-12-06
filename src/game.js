@@ -2640,29 +2640,32 @@ function paintFamousTitle(ctx,title,ink,back){
   lines.forEach((line,i)=>ctx.fillText(line,52,center+(i-(lines.length-1)/2)*10));
   ctx.textAlign='left';ctx.textBaseline='alphabetic';
 }
-// 高阶特效卡包专属碎钻霓虹封套贴图（shatter / fxAll / fxHigh）
+// 高阶自定义卡包专属全息封套贴图（做题🐲定制：fxAll / fxHigh / shatter / shatterHigh）
 const fxPackCoverImg=new Image();
 fxPackCoverImg.src='./assets/images/pack-fx-cover.jpg';
-fxPackCoverImg.onload=()=>{packLabels.clear();packThumbs.clear();if(typeof paintPackTextures==='function')paintPackTextures();if(typeof renderTray==='function')renderTray();};
+const fxPackCoverMap={};
+const refreshFxCovers=()=>{packLabels.clear();packThumbs.clear();if(typeof paintPackTextures==='function')paintPackTextures();if(typeof renderTray==='function')renderTray();};
+fxPackCoverImg.onload=refreshFxCovers;
+for(const [k,src] of Object.entries({
+  fxAll:'./assets/images/pack-fx-all.jpg',
+  fxHigh:'./assets/images/pack-fx-high.jpg',
+  shatter:'./assets/images/pack-shatter.jpg',
+  shatterHigh:'./assets/images/pack-shatter-high.jpg',
+})){
+  const im=new Image();
+  im.src=src;
+  im.onload=refreshFxCovers;
+  fxPackCoverMap[k]=im;
+}
 function paintLabel(canvas,back,flatGlobe,packKey=pack3d.packKey){
   const ctx=canvas.getContext('2d'),s=canvas.width/104,look=packLook(packKey),{name:kindName,kind,family,foil}=look;
   const isCustomFx=!!(kind.shatter||kind.fxPack);
+  const customImg=fxPackCoverMap[kindName]?.complete&&fxPackCoverMap[kindName]?.naturalWidth>0
+    ?fxPackCoverMap[kindName]
+    :(fxPackCoverImg.complete&&fxPackCoverImg.naturalWidth>0?fxPackCoverImg:null);
   ctx.setTransform(s,0,0,s,0,0);
-  if(isCustomFx&&fxPackCoverImg.complete&&fxPackCoverImg.naturalWidth>0){
-    ctx.drawImage(fxPackCoverImg,0,0,104,150);
-    if(kindName==='shatterHigh'){
-      const g=ctx.createLinearGradient(0,0,104,150);
-      g.addColorStop(0,'rgba(255,228,118,.34)');g.addColorStop(0.5,'rgba(110,248,255,.22)');g.addColorStop(1,'rgba(255,96,204,.30)');
-      ctx.fillStyle=g;ctx.fillRect(0,0,104,150);
-    }else if(kindName==='fxHigh'){
-      const g=ctx.createLinearGradient(0,0,104,150);
-      g.addColorStop(0,'rgba(255,214,96,.24)');g.addColorStop(0.5,'rgba(255,176,40,.08)');g.addColorStop(1,'rgba(180,90,20,.28)');
-      ctx.fillStyle=g;ctx.fillRect(0,0,104,150);
-    }else if(kindName==='shatter'){
-      const g=ctx.createLinearGradient(0,0,104,150);
-      g.addColorStop(0,'rgba(90,242,255,.22)');g.addColorStop(0.5,'rgba(255,108,218,.12)');g.addColorStop(1,'rgba(120,66,255,.24)');
-      ctx.fillStyle=g;ctx.fillRect(0,0,104,150);
-    }
+  if(isCustomFx&&customImg){
+    ctx.drawImage(customImg,0,0,104,150);
   }else if(foil)paintFoil(ctx,104,150,foil,back?11:7);
   else if(family==='symbol')paintPattern(ctx,104,150,kindName);
   else if(family==='nation')paintGround(ctx,104,150,PACK_ART[look.base][0],shade(PACK_ART[look.base][0],-.32));
@@ -4274,7 +4277,7 @@ function ceremony(person,cue=null){
   const play=(effect,tier)=>sfx(effect,tier,cue);
   const tier=person.tier,colors=TIER_COLORS[tier],at=(ms,run)=>revealTimers.push(setTimeout(run,ms));
   at(REVEAL_DONE[tier],()=>{
-    if(cue&&tier>=3&&batchOpening){pauseBatchForManualInspect();return;}
+    if(cue&&isRareOrFoilCard(person)&&batchOpening){pauseBatchForManualInspect();return;}
     ctaRow.classList.remove('waiting');
     if(resultSource!=='batch'&&!revealQueue.length)checkTrophies();
   });
@@ -5300,6 +5303,11 @@ function stopBatch(){
     ctaRow.classList.remove('waiting');
   }
 }
+function isRareOrFoilCard(p){
+  if(!p)return false;
+  if(p.tier>=3)return true;
+  return Boolean(save.cyber?.foils?.[personKey(p)]);
+}
 function pauseBatchForManualInspect(){
   if(!batchOpening||screen!=='result'||resultSource!=='batch')return;
   clearBatchPlayback();
@@ -5312,7 +5320,7 @@ function pauseBatchForManualInspect(){
 }
 function batchVisualFinished(cue,quick=false){
   if(batchCue!==cue||!batchOpening)return;
-  if(viewed&&viewed.tier>=3){pauseBatchForManualInspect();return;}
+  if(isRareOrFoilCard(viewed)){pauseBatchForManualInspect();return;}
   cue.visualFinished=true;
   cue.quick=quick;
   if(!cue.waiting&&!document.hidden){
@@ -5322,7 +5330,7 @@ function batchVisualFinished(cue,quick=false){
 }
 function waitForBatchCue(cue){
   if(batchCue!==cue||!batchOpening||!cue.finished||cue.context.state!=='running')return;
-  if(viewed&&viewed.tier>=3){pauseBatchForManualInspect();return;}
+  if(isRareOrFoilCard(viewed)){pauseBatchForManualInspect();return;}
   const {context}=cue;
   cue.waiting=true;
   const stopWatching=()=>{
@@ -5340,7 +5348,7 @@ function waitForBatchCue(cue){
   cue.finished.then(()=>{
     if(batchCue!==cue||!cue.waiting)return;
     stopWatching();cue.waiting=false;
-    if(viewed&&viewed.tier>=3){pauseBatchForManualInspect();return;}
+    if(isRareOrFoilCard(viewed)){pauseBatchForManualInspect();return;}
     advanceBatch();
   });
 }
@@ -5702,7 +5710,11 @@ byId('binderButton').addEventListener('click',()=>{
 });
 byId('allTab').addEventListener('click',()=>{sfx('tick');binderTab='all';binderPage=0;renderBinder();});
 byId('favoritesTab').addEventListener('click',()=>{sfx('tick');binderTab='favorites';binderPage=0;renderBinder();});
-byId('showcaseTab')?.addEventListener('click',()=>{sfx('tick');binderTab='showcase';renderBinder();});
+byId('showcaseButton')?.addEventListener('click',()=>{
+  if(navigationLocked())return;
+  sfx('nav');
+  cyberController?.openShowcasePanel?.();
+});
 byId('binderFoilFilter')?.addEventListener('click',event=>{
   const btn=event.target.closest('[data-foil-filter]');if(!btn)return;
   sfx('tick');binderFoilFilter=btn.dataset.foilFilter||'all';binderPage=0;renderBinder();
@@ -6282,8 +6294,9 @@ function openRandomRowPacks(rowKind,targetCount){
       el.classList.add('is-revealed');
       const pCv=el.querySelector('canvas[data-fan-portrait]');
       if(pCv)portrait(pCv,run.best.person);
-      if(tier>=2){
-        // 暂隐折扇舞台，播放原版 SR/SSR/UR 开包动画与时长（不计入 0.66/0.44 基准时长）
+      const isFoilCard=Boolean(run.best.foil);
+      if(tier>=2||isFoilCard){
+        // 暂隐折扇舞台，播放原版 SR/SSR/UR/特效卡 揭示动画与时长（不计入 0.66/0.44 基准时长）
         overlay.hidden=true;
         overlay.style.display='none';
         revealQueue=[];
@@ -6302,9 +6315,9 @@ function openRandomRowPacks(rowKind,targetCount){
           timers.push(setTimeout(()=>openPackAt(idx+1),180));
         };
         fanResumeHook=resumeNext;
-        // SR 自动在原版动画（REVEAL_DONE[2]=2600ms + 800ms 停顿）结束后继续，也可点「下一包」提前继续；
-        // SSR / UR 停留在原版卡片鉴赏界面，等待点击「下一包」后继续拆剩余卡包。
-        if(tier===2){
+        // 普通 SR 自动在原版动画（REVEAL_DONE[2]=2600ms + 800ms 停顿）结束后继续，也可点「下一包」提前继续；
+        // SSR / UR 及任意特效卡（闪/碎/碎闪）停留在原版卡片鉴赏界面，等待点击「下一包」后继续拆剩余卡包。
+        if(tier===2&&!isFoilCard){
           autoSrTimer=setTimeout(()=>{
             if(resumed)return;
             endCeremony();

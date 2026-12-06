@@ -82,18 +82,13 @@ export function defaultCyberState() {
     },
     milestones: {
       claimedIds: [],
-      tokens: 3, // 测试默认附赠 3 次定向铸造碎闪资格
-      testGrantDone: true,
+      tokens: 1, // 首次打开存档默认附赠 1 次定向铸造碎闪资格
     },
     bag: {
-      boxes: 2, // 测试默认附赠 2 个神秘道具盒子，方便直接体验 CS:GO 开箱
-      boxes: 30, // 测试补给 30 个神秘道具盒子，支持十连开箱
-      limitStones: 10, // 测试补给 10 颗界限突破石
+      boxes: 1, // 首次打开存档默认附赠 1 个神秘道具盒子
+      limitStones: 1, // 首次打开存档默认附赠 1 颗界限突破石
       opened: 0,
       urDropAt: {},
-      testBoxDone: true,
-      testStoneDone: true,
-      testSupplyV2Done: true,
     },
     slot: {
       energy: 200, // 能量条（单位 %，累计无上限；测试默认给 200% 方便直接摇骰子）
@@ -167,11 +162,6 @@ export function normalizeCyberState(raw) {
     }
     const tk = Number(raw.milestones.tokens);
     if (Number.isSafeInteger(tk) && tk >= 0) base.milestones.tokens = tk;
-    base.milestones.testGrantDone = raw.milestones.testGrantDone === true;
-    if (!base.milestones.testGrantDone) {
-      base.milestones.tokens += 3;
-      base.milestones.testGrantDone = true;
-    }
   }
   if (raw.bag && typeof raw.bag === 'object') {
     const bx = Number(raw.bag.boxes);
@@ -182,23 +172,6 @@ export function normalizeCyberState(raw) {
     if (Number.isSafeInteger(op) && op >= 0) base.bag.opened = op;
     if (raw.bag.urDropAt && typeof raw.bag.urDropAt === 'object') {
       base.bag.urDropAt = { ...raw.bag.urDropAt };
-    }
-    base.bag.testBoxDone = raw.bag.testBoxDone === true;
-    if (!base.bag.testBoxDone) {
-      base.bag.boxes += 2;
-      base.bag.testBoxDone = true;
-    }
-    base.bag.testStoneDone = raw.bag.testStoneDone === true;
-    if (!base.bag.testStoneDone) {
-      base.bag.limitStones += 1;
-      base.bag.testStoneDone = true;
-    }
-    base.bag.testSupplyV2Done = raw.bag.testSupplyV2Done === true;
-    if (!base.bag.testSupplyV2Done) {
-      base.bag.boxes += 30;
-      base.bag.limitStones += 10;
-      base.milestones.tokens = (base.milestones.tokens || 0) + 10;
-      base.bag.testSupplyV2Done = true;
     }
   }
   if (Array.isArray(raw.showcaseDisabled)) {
@@ -1948,6 +1921,23 @@ export function initCyberFeatures(api) {
     }, 3750);
   }
 
+  function refreshShowcaseView() {
+    const dlgMount = document.getElementById('showcaseDialogMount');
+    if (dlgMount && activeModal === 'showcase' && dialog.open) {
+      renderUrShowcase(dlgMount);
+      return;
+    }
+    const bar = document.getElementById('binderShowcaseBar');
+    if (bar && !bar.hidden) renderUrShowcase(bar);
+  }
+
+  function openShowcasePanel() {
+    activeModal = 'showcase';
+    dialog.classList.add('cyber-wide-dialog');
+    api.openDialog('👑 UR 碎闪殿堂展柜', '<div id="showcaseDialogMount" class="binder-showcase-wrap"></div>');
+    renderUrShowcase(document.getElementById('showcaseDialogMount'));
+  }
+
   // ===== 7. UR 碎闪殿堂展柜（5 个自由装配生效槽位 + 全部生效词条面板 + 界限突破直达） =====
   function renderUrShowcase(container) {
     if (!container) return;
@@ -2336,8 +2326,7 @@ export function initCyberFeatures(api) {
       cyber.showcaseSlotsInit = true;
       api.storeSave();
       api.sfx('claim');
-      dialog.close();
-      renderUrShowcase(document.getElementById('binderShowcaseBar'));
+      openShowcasePanel();
       showToast(`🏛 已装配至殿堂生效槽位 #${slotIdx + 1}！`, 'foil');
       return;
     }
@@ -2350,8 +2339,8 @@ export function initCyberFeatures(api) {
       cyber.showcaseSlotsInit = true;
       api.storeSave();
       api.sfx('tick');
-      if (activeModal === 'showcase-slot' && dialog.open) dialog.close();
-      renderUrShowcase(document.getElementById('binderShowcaseBar'));
+      if (activeModal === 'showcase-slot') openShowcasePanel();
+      else refreshShowcaseView();
       return;
     }
     const forgeTarget = event.target.closest('[data-milestone-forge-key]');
@@ -4128,12 +4117,12 @@ export function initCyberFeatures(api) {
     if (event.target.closest('[data-showcase-toggle]')) {
       showcaseExpanded = !showcaseExpanded;
       api.sfx('tick');
-      renderUrShowcase(document.getElementById('binderShowcaseBar'));
+      refreshShowcaseView();
       return;
     }
     if (event.target.closest('[data-showcase-claim-all]')) {
       claimAllUrDailyBoxes();
-      renderUrShowcase(document.getElementById('binderShowcaseBar'));
+      refreshShowcaseView();
       return;
     }
     const clearSlotOnDoc = event.target.closest('[data-showcase-clear-slot]');
@@ -4146,7 +4135,7 @@ export function initCyberFeatures(api) {
       cyber.showcaseSlotsInit = true;
       api.storeSave();
       api.sfx('tick');
-      renderUrShowcase(document.getElementById('binderShowcaseBar'));
+      refreshShowcaseView();
       return;
     }
     const pickSlotBtn = event.target.closest('[data-showcase-pick-slot]');
@@ -4179,7 +4168,7 @@ export function initCyberFeatures(api) {
       cyber.showcaseSlotsInit = true;
       api.storeSave();
       api.sfx('tick');
-      renderUrShowcase(document.getElementById('binderShowcaseBar'));
+      refreshShowcaseView();
       return;
     }
     const openLbBtn = event.target.closest('[data-showcase-open-lb]');
@@ -4207,6 +4196,7 @@ export function initCyberFeatures(api) {
     openFurnacePanel: renderFurnacePanel,
     spawnPetIntrusion,
     renderUrShowcase,
+    openShowcasePanel,
     renderBagPanel,
     renderSlotPanel,
     addSlotEnergy,
