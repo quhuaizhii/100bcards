@@ -1,14 +1,14 @@
 /* 人类档案馆统一美术风格：底栏一排对齐、欧皇速报弹幕、功能开关、炼丹炉、3v3 斗兽场与闪卡镀膜 */
 
-/* ===== 1. 底部主导航栏：7 项一字排开，完全沿用原版暖米纸张样式 ===== */
+/* ===== 1. 底部主导航栏：8 项一字排开，完全沿用原版暖米纸张样式 ===== */
 #sharedDock,
 .shared-dock {
-  max-width: 640px !important;
+  max-width: 720px !important;
 }
 
 .shared-dock .home-entries,
 .home-entries {
-  grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+  grid-template-columns: repeat(8, minmax(0, 1fr)) !important;
   gap: 2px !important;
 }
 
@@ -412,6 +412,42 @@ dialog.cyber-wide-dialog {
   height: 100%;
   pointer-events: none;
   z-index: 1;
+}
+
+.furnace-magic-img {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: 332px;
+  height: 332px;
+  transform: translate(-50%, -50%);
+  object-fit: contain;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.56;
+  animation: magicImgSpin 36s linear infinite;
+  transition: opacity 0.25s ease, filter 0.3s ease;
+}
+
+.furnace-altar.ready .furnace-magic-img {
+  opacity: 0.88;
+  animation-duration: 14s;
+}
+
+.furnace-altar.igniting .furnace-magic-img {
+  opacity: 1;
+  animation-duration: 3.5s;
+}
+
+.furnace-altar.flame-tier-0 .furnace-magic-img { filter: hue-rotate(120deg) saturate(0.75) drop-shadow(0 0 8px rgba(92, 145, 139, 0.35)); }
+.furnace-altar.flame-tier-1 .furnace-magic-img { filter: hue-rotate(175deg) saturate(1.4) drop-shadow(0 0 10px rgba(44, 123, 229, 0.5)); }
+.furnace-altar.flame-tier-2 .furnace-magic-img { filter: hue-rotate(240deg) saturate(1.6) drop-shadow(0 0 12px rgba(139, 70, 217, 0.55)); }
+.furnace-altar.flame-tier-3 .furnace-magic-img { filter: hue-rotate(0deg) saturate(1.4) drop-shadow(0 0 14px rgba(217, 145, 32, 0.65)); }
+.furnace-altar.flame-tier-4 .furnace-magic-img { filter: hue-rotate(295deg) saturate(1.85) drop-shadow(0 0 16px rgba(196, 66, 168, 0.75)); }
+
+@keyframes magicImgSpin {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to { transform: translate(-50%, -50%) rotate(360deg); }
 }
 
 .furnace-circle .mc-ring-outer {
@@ -1197,147 +1233,200 @@ dialog.cyber-wide-dialog {
   cursor: pointer;
 }
 
-/* --- 档位 1：游戏王闪卡（HOLO：金属光栅 + 七彩斜向扫光） --- */
-.cyber-foil-holo {
-  position: relative;
-  overflow: hidden;
-  box-shadow: 0 0 0 1.8px #d9a13b, 0 10px 24px -10px rgba(217, 161, 59, 0.65) !important;
+/* --- 通用特效卡：四角 3D 倾斜与严格贴合圆角（不改外层直角容器） --- */
+.card.cyber-foil-holo,
+.card.cyber-foil-cracked,
+.card.cyber-foil-shatter {
+  --mx: 50%;
+  --my: 50%;
+  --rx: 0deg;
+  --ry: 0deg;
+  --foil-ang: 118deg;
+  overflow: visible !important;
+  box-shadow: none !important;
 }
 
-.cyber-foil-holo::before {
+.card.cyber-foil-holo .card-body,
+.card.cyber-foil-cracked .card-body,
+.card.cyber-foil-shatter .card-body {
+  transition: transform 0.14s ease-out;
+  transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry));
+  transform-style: preserve-3d;
+}
+
+.binder-card.cyber-foil-holo,
+.binder-card.cyber-foil-cracked,
+.binder-card.cyber-foil-shatter {
+  --mx: 50%;
+  --my: 50%;
+  --rx: 0deg;
+  --ry: 0deg;
+  --foil-ang: 118deg;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.14s ease-out, box-shadow 0.2s ease;
+  transform: perspective(700px) rotateX(var(--rx)) rotateY(var(--ry));
+}
+
+/* --- 档位 1：游戏王闪卡（HOLO：严格贴合圆角 + 金属斜光栅 + 鼠标追光七彩扫光） --- */
+.card.cyber-foil-holo .card-inner,
+.binder-card.cyber-foil-holo {
+  box-shadow: inset 0 0 0 1.8px #d9a13b, 0 10px 22px -12px rgba(217, 161, 59, 0.55) !important;
+}
+
+.card.cyber-foil-holo .portrait::after,
+.binder-card.cyber-foil-holo::after {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  z-index: 4;
+  z-index: 5;
   background:
     repeating-linear-gradient(
       -45deg,
-      rgba(255, 255, 255, 0.14) 0px,
-      rgba(255, 255, 255, 0.14) 1px,
+      rgba(255, 255, 255, 0.12) 0px,
+      rgba(255, 255, 255, 0.12) 1px,
       transparent 1px,
       transparent 4px
-    );
-  opacity: 0.65;
-}
-
-.cyber-foil-holo::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  z-index: 5;
-  background: linear-gradient(
-    115deg,
-    transparent 16%,
-    rgba(255, 224, 112, 0.34) 32%,
-    rgba(255, 118, 224, 0.36) 44%,
-    rgba(102, 244, 255, 0.4) 55%,
-    rgba(255, 248, 160, 0.34) 66%,
-    transparent 82%
-  );
-  background-size: 260% 260%;
-  mix-blend-mode: color-dodge;
-  animation: cyberHoloShift 3.2s ease-in-out infinite;
-}
-
-/* --- 档位 2：碎卡（CRACKED：晶体裂纹 + 琥珀金缮微光） --- */
-.cyber-foil-cracked {
-  position: relative;
-  overflow: hidden;
-  box-shadow: 0 0 0 1.8px #96672c, 0 8px 20px -10px rgba(140, 47, 38, 0.5) !important;
-}
-
-.cyber-foil-cracked::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  z-index: 4;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cg fill='none' stroke='%23d49b38' stroke-width='1.3' stroke-opacity='0.78'%3E%3Cpath d='M0 40 L52 74 L98 32 L152 68 L220 28'/%3E%3Cpath d='M52 74 L44 138 L108 164 L164 118 L220 148'/%3E%3Cpath d='M98 32 L112 96 L164 118 L188 192'/%3E%3Cpath d='M0 156 L44 138 L78 220'/%3E%3Cpath d='M108 164 L132 220'/%3E%3Cpath d='M152 68 L174 0'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 180px 180px;
-  opacity: 0.72;
-}
-
-.cyber-foil-cracked::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  z-index: 5;
-  background: linear-gradient(125deg, transparent 28%, rgba(255, 224, 140, 0.35) 50%, transparent 72%);
-  background-size: 240% 240%;
-  animation: cyberHoloShift 4.8s ease-in-out infinite;
-}
-
-/* --- 档位 3：游戏王 Master Duel 镜碎（SHATTER / Royal Finish：大块菱形碎钻折射 + 珍珠虹彩斜扫 + 鼠标追光星芒） --- */
-.cyber-foil-shatter {
-  position: relative;
-  overflow: hidden;
-  --mx: 50%;
-  --my: 50%;
-  box-shadow:
-    0 0 0 2px #f6e29b,
-    0 0 18px rgba(132, 212, 255, 0.45),
-    0 0 28px rgba(212, 118, 255, 0.35) !important;
-}
-
-.cyber-foil-shatter-ur {
-  box-shadow:
-    0 0 0 2.5px #ffe27a,
-    0 0 22px rgba(255, 210, 88, 0.65),
-    0 0 38px rgba(154, 92, 255, 0.5) !important;
-}
-
-.cyber-foil-shatter::before {
-  content: '';
-  position: absolute;
-  inset: -8%;
-  border-radius: inherit;
-  pointer-events: none;
-  z-index: 4;
-  background-image:
-    url('../../assets/images/shatter-foil.jpg'),
-    repeating-linear-gradient(
-      60deg,
-      rgba(255, 255, 255, 0.08) 0px,
-      rgba(255, 255, 255, 0.08) 2px,
-      transparent 2px,
-      transparent 16px
-    );
-  background-size: 220px 220px, 32px 32px;
-  background-position: calc(var(--mx) * 0.25) calc(var(--my) * 0.25), 0 0;
-  mix-blend-mode: color-dodge;
-  opacity: 0.72;
-  animation: shatterDrift 5.2s ease-in-out infinite alternate;
-}
-
-.cyber-foil-shatter::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  z-index: 5;
-  background:
-    radial-gradient(circle at var(--mx) var(--my), rgba(255, 255, 255, 0.62) 0%, rgba(164, 240, 255, 0.24) 22%, transparent 56%),
+    ),
     linear-gradient(
-      118deg,
-      transparent 8%,
-      rgba(255, 255, 255, 0.38) 22%,
-      rgba(96, 244, 255, 0.42) 36%,
-      rgba(255, 118, 224, 0.42) 50%,
-      rgba(255, 236, 128, 0.44) 64%,
-      rgba(142, 255, 210, 0.34) 76%,
-      transparent 90%
+      var(--foil-ang),
+      transparent 20%,
+      rgba(255, 224, 112, 0.32) 36%,
+      rgba(255, 118, 224, 0.3) 48%,
+      rgba(102, 244, 255, 0.34) 60%,
+      transparent 78%
     );
-  background-size: 100% 100%, 300% 300%;
-  mix-blend-mode: screen;
-  animation: cyberHoloShift 2.3s linear infinite;
+  background-size: 100% 100%, 240% 240%;
+  background-position: 0 0, var(--mx) var(--my);
+  mix-blend-mode: color-dodge;
+}
+
+/* --- 档位 2：碎卡（CRACKED：贴合圆角 + 精致金缮裂纹，清晰不遮字） --- */
+.card.cyber-foil-cracked .card-inner,
+.binder-card.cyber-foil-cracked {
+  box-shadow: inset 0 0 0 1.8px #96672c, 0 8px 20px -12px rgba(140, 47, 38, 0.45) !important;
+}
+
+.card.cyber-foil-cracked .card-inner::before,
+.binder-card.cyber-foil-cracked::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 5;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cg fill='none' stroke='%23c48a28' stroke-width='1.1' stroke-opacity='0.52'%3E%3Cpath d='M0 40 L52 74 L98 32 L152 68 L220 28'/%3E%3Cpath d='M52 74 L44 138 L108 164 L164 118 L220 148'/%3E%3Cpath d='M98 32 L112 96 L164 118 L188 192'/%3E%3Cpath d='M0 156 L44 138 L78 220'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 190px 190px;
+}
+
+.card.cyber-foil-cracked .card-inner::after,
+.binder-card.cyber-foil-cracked::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 6;
+  background: radial-gradient(circle at var(--mx) var(--my), rgba(255, 224, 140, 0.28) 0%, transparent 52%);
+}
+
+/* --- 档位 3：1:1 游戏王 Master Duel 镜碎（Royal Finish：贴紧圆角、卡画高能碎钻、文字区清晰通透、鼠标四角随动！） --- */
+.card.cyber-foil-shatter .card-inner,
+.binder-card.cyber-foil-shatter {
+  box-shadow:
+    inset 0 0 0 2px #f2d57e,
+    0 0 18px rgba(108, 214, 255, 0.42),
+    0 0 28px rgba(196, 108, 255, 0.3) !important;
+}
+
+.card.cyber-foil-shatter-ur .card-inner,
+.binder-card.cyber-foil-shatter-ur {
+  box-shadow:
+    inset 0 0 0 2.4px #ffe27a,
+    0 0 22px rgba(255, 206, 84, 0.62),
+    0 0 36px rgba(154, 92, 255, 0.45) !important;
+}
+
+/* 卡画区：高饱和 MD 棱镜碎钻 + 随鼠标偏转的珍珠彩虹高光 */
+.card.cyber-foil-shatter .portrait {
+  position: relative;
+  overflow: hidden;
+}
+
+.card.cyber-foil-shatter .portrait::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 3;
+  background-image: url('../../assets/images/shatter-foil.png');
+  background-size: 200px 200px;
+  background-position: calc(var(--mx) * 0.38) calc(var(--my) * 0.38);
+  opacity: 0.92;
+  filter: saturate(1.45) contrast(1.15);
+}
+
+.card.cyber-foil-shatter .portrait::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 4;
+  background:
+    radial-gradient(circle at var(--mx) var(--my), rgba(255, 255, 255, 0.52) 0%, rgba(114, 240, 255, 0.24) 26%, transparent 62%),
+    linear-gradient(
+      var(--foil-ang),
+      transparent 12%,
+      rgba(96, 244, 255, 0.34) 32%,
+      rgba(255, 118, 224, 0.34) 48%,
+      rgba(255, 232, 118, 0.36) 64%,
+      transparent 84%
+    );
+  background-size: 100% 100%, 260% 260%;
+  background-position: 0 0, var(--mx) var(--my);
+  mix-blend-mode: color-dodge;
+}
+
+/* 整卡内层（含文字区）：超清透明底棱镜细线 + 轻盈追光斜扫，绝对不糊文字！ */
+.card.cyber-foil-shatter .card-inner::before,
+.binder-card.cyber-foil-shatter::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 6;
+  background-image: url('../../assets/images/shatter-foil.png');
+  background-size: 240px 240px;
+  background-position: calc(var(--mx) * 0.22) calc(var(--my) * 0.22);
+  opacity: 0.32;
+}
+
+.card.cyber-foil-shatter .card-inner::after,
+.binder-card.cyber-foil-shatter::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 7;
+  background:
+    radial-gradient(circle at var(--mx) var(--my), rgba(255, 255, 255, 0.34) 0%, rgba(164, 236, 255, 0.14) 26%, transparent 56%),
+    linear-gradient(
+      var(--foil-ang),
+      transparent 22%,
+      rgba(96, 244, 255, 0.16) 40%,
+      rgba(255, 128, 226, 0.16) 52%,
+      rgba(255, 232, 126, 0.18) 64%,
+      transparent 80%
+    );
+  background-size: 100% 100%, 260% 260%;
+  background-position: 0 0, var(--mx) var(--my);
+  mix-blend-mode: overlay;
 }
 
 .cyber-chain-tag.ur-vip {
@@ -1349,7 +1438,7 @@ dialog.cyber-wide-dialog {
   animation: cyberHoloShift 3s linear infinite;
 }
 
-/* ===== 8. 图鉴特效筛选条、全收集里程碑与奖杯奖励标签 ===== */
+/* ===== 8. 图鉴特效筛选条、UR 碎闪殿堂展柜、全收集里程碑与奖杯新样式 ===== */
 .binder-foil-filter {
   display: flex;
   flex-wrap: wrap;
@@ -1373,6 +1462,108 @@ dialog.cyber-wide-dialog {
   border-color: var(--arc-gold, #96672c);
   background: #f4e2be;
   color: var(--arc-ink, #221b25);
+}
+
+.binder-showcase-wrap {
+  margin: 8px 0 6px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #211a2c, #2f2339 58%, #3c2a24);
+  border: 1px solid #dcbd84;
+  color: #fbf4e4;
+  box-shadow: 0 10px 24px -14px rgba(34, 24, 48, 0.6);
+}
+
+.showcase-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.showcase-head strong {
+  font-size: 13.5px;
+  color: #ffe89e;
+}
+
+.showcase-head small {
+  display: block;
+  font-size: 11px;
+  color: rgba(251, 244, 228, 0.78);
+}
+
+.showcase-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: 9px;
+  margin-top: 10px;
+}
+
+.showcase-card {
+  padding: 9px 10px;
+  border-radius: 11px;
+  background: rgba(255, 250, 240, 0.08);
+  border: 1px solid rgba(242, 201, 107, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.showcase-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.showcase-card-top canvas {
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  border: 1px solid #f2c96b;
+  flex: none;
+  image-rendering: pixelated;
+}
+
+.showcase-card-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.showcase-card-meta b {
+  display: block;
+  font-size: 12.5px;
+  color: #fff6db;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.showcase-card-meta code {
+  display: block;
+  font-size: 10px;
+  color: #ffe27a;
+}
+
+.showcase-card-actions {
+  display: flex;
+  gap: 5px;
+}
+
+.showcase-btn {
+  flex: 1;
+  padding: 4px 6px;
+  border-radius: 7px;
+  border: 1px solid rgba(242, 201, 107, 0.55);
+  background: rgba(242, 201, 107, 0.16);
+  color: #fff6db;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.showcase-btn:hover {
+  background: rgba(242, 201, 107, 0.3);
 }
 
 .binder-milestone-bar {
@@ -1401,25 +1592,195 @@ dialog.cyber-wide-dialog {
   font-size: 11px;
 }
 
-.t-reward {
+/* 奖杯新样式：彻底避开原版 .t-reward { width: 50px }，绝不重叠！ */
+.trophy-claim-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #fff6df, #f6e4bc);
+  border: 1px solid var(--arc-gold, #96672c);
+  color: var(--arc-ink, #221b25);
+  font-size: 13px;
+}
+
+.trophy-row.cyber-claimable {
+  background: linear-gradient(135deg, #fff8e8, #f7e9cc);
+  box-shadow: inset 0 0 0 1.5px var(--arc-gold, #96672c), 0 8px 18px -12px rgba(150, 103, 44, 0.45);
+}
+
+.trophy-row .t-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.cyber-t-reward {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  margin-left: 6px;
+  gap: 3px;
+  width: auto !important;
   padding: 1px 8px;
   border-radius: 999px;
   font-size: 10.5px;
   font-weight: 700;
   white-space: nowrap;
-  flex-shrink: 0;
+  flex: 0 0 auto;
   background: var(--arc-paper-2, #efe6d2);
   border: 1px solid var(--arc-line, #d8cdb4);
   color: var(--arc-ink-2, #5c5460);
 }
 
-.t-reward.g1 { background: #e8f1fc; border-color: #9ec0f5; color: #1d4fc0; }
-.t-reward.g2 { background: #f2ebfc; border-color: #c7a9f5; color: #5a2ac0; }
-.t-reward.g4 { background: linear-gradient(120deg, #fff1d6, #f8e3ff, #ddf4ff); border-color: #d6a43e; color: #6e3b14; }
+.cyber-t-reward.g1 { background: #e8f1fc; border-color: #9ec0f5; color: #1d4fc0; }
+.cyber-t-reward.g2 { background: #f2ebfc; border-color: #c7a9f5; color: #5a2ac0; }
+.cyber-t-reward.g4 { background: linear-gradient(120deg, #fff1d6, #f8e3ff, #ddf4ff); border-color: #d6a43e; color: #6e3b14; }
+
+.cyber-t-claim-btn {
+  flex: none;
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--arc-seal, #8c2f26);
+  background: var(--arc-seal, #8c2f26);
+  color: #fffaf0;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cyber-t-claim-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}
+
+/* ===== 9. 背包与 CS:GO 道具盒子滚轮开箱 ===== */
+.bag-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--arc-ink, #221b25);
+}
+
+.bag-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.bag-item-card {
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--arc-gold-soft, #dcbd84);
+  background: var(--arc-paper, #f5eee1);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bag-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bag-item-head strong {
+  font-size: 14px;
+}
+
+.bag-item-count {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--arc-card, #fbf7ee);
+  border: 1px solid var(--arc-gold, #96672c);
+  color: var(--arc-gold, #96672c);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.csgo-stage {
+  position: relative;
+  padding: 12px 0;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #241d2e, #1a1524);
+  border: 1.5px solid #dcbd84;
+  overflow: hidden;
+  box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.55);
+}
+
+.csgo-viewport {
+  position: relative;
+  width: 100%;
+  height: 112px;
+  overflow: hidden;
+}
+
+.csgo-pointer {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  transform: translateX(-50%);
+  background: #ff4d4f;
+  box-shadow: 0 0 10px #ff4d4f, 0 0 18px rgba(255, 77, 79, 0.8);
+  z-index: 6;
+  pointer-events: none;
+}
+
+.csgo-pointer::before,
+.csgo-pointer::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+}
+
+.csgo-pointer::before { top: 0; border-top: 8px solid #ff4d4f; }
+.csgo-pointer::after { bottom: 0; border-bottom: 8px solid #ff4d4f; }
+
+.csgo-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding-left: 0;
+  will-change: transform;
+}
+
+.csgo-cell {
+  flex: 0 0 116px;
+  height: 92px;
+  border-radius: 10px;
+  padding: 8px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 4px;
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f5eee1;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.csgo-cell.r-common { border-bottom: 4px solid #b5a78f; background: linear-gradient(180deg, #322a3a, #241e2c); }
+.csgo-cell.r-blue { border-bottom: 4px solid #4e9cff; background: linear-gradient(180deg, #1f3354, #16233b); }
+.csgo-cell.r-purple { border-bottom: 4px solid #b16dff; background: linear-gradient(180deg, #392059, #25153d); }
+.csgo-cell.r-gold { border-bottom: 4px solid #ffd54f; background: linear-gradient(180deg, #5e3d12, #382108); box-shadow: inset 0 0 18px rgba(255, 213, 79, 0.35); color: #fff2b2; }
+
+.csgo-cell span {
+  font-size: 24px;
+  line-height: 1;
+}
 
 .milestone-forge-list {
   display: grid;

@@ -2635,33 +2635,51 @@ function paintFamousTitle(ctx,title,ink,back){
   lines.forEach((line,i)=>ctx.fillText(line,52,center+(i-(lines.length-1)/2)*10));
   ctx.textAlign='left';ctx.textBaseline='alphabetic';
 }
+// 高阶特效卡包专属碎钻霓虹封套贴图（shatter / fxAll / fxHigh）
+const fxPackCoverImg=new Image();
+fxPackCoverImg.src='./assets/images/pack-fx-cover.jpg';
+fxPackCoverImg.onload=()=>{packLabels.clear();packThumbs.clear();if(typeof paintPackTextures==='function')paintPackTextures();if(typeof renderTray==='function')renderTray();};
 function paintLabel(canvas,back,flatGlobe,packKey=pack3d.packKey){
   const ctx=canvas.getContext('2d'),s=canvas.width/104,look=packLook(packKey),{name:kindName,kind,family,foil}=look;
+  const isCustomFx=!!(kind.shatter||kind.fxPack);
   ctx.setTransform(s,0,0,s,0,0);
-  if(foil)paintFoil(ctx,104,150,foil,back?11:7);
+  if(isCustomFx&&fxPackCoverImg.complete&&fxPackCoverImg.naturalWidth>0){
+    ctx.drawImage(fxPackCoverImg,0,0,104,150);
+    if(kindName==='fxHigh'){
+      const g=ctx.createLinearGradient(0,0,104,150);
+      g.addColorStop(0,'rgba(255,214,96,.24)');g.addColorStop(0.5,'rgba(255,176,40,.08)');g.addColorStop(1,'rgba(180,90,20,.28)');
+      ctx.fillStyle=g;ctx.fillRect(0,0,104,150);
+    }else if(kindName==='shatter'){
+      const g=ctx.createLinearGradient(0,0,104,150);
+      g.addColorStop(0,'rgba(90,242,255,.22)');g.addColorStop(0.5,'rgba(255,108,218,.12)');g.addColorStop(1,'rgba(120,66,255,.24)');
+      ctx.fillStyle=g;ctx.fillRect(0,0,104,150);
+    }
+  }else if(foil)paintFoil(ctx,104,150,foil,back?11:7);
   else if(family==='symbol')paintPattern(ctx,104,150,kindName);
   else if(family==='nation')paintGround(ctx,104,150,PACK_ART[look.base][0],shade(PACK_ART[look.base][0],-.32));
   else if(family==='era')paintGround(ctx,104,150,ERA_ART[look.base][0],ERA_ART[look.base][1]);
   else paintSpace(ctx,104,150,back?11:7,kind.sky??kindName);
-  const edge=foil?rgba(FOILS[foil][1],.62):'rgba(4,5,24,.4)',line=foil?'rgba(255,255,255,.9)':'rgba(225,232,255,.7)';
+  const edge=isCustomFx?'rgba(18,12,34,.58)':foil?rgba(FOILS[foil][1],.62):'rgba(4,5,24,.4)',line=isCustomFx?'rgba(255,230,148,.92)':foil?'rgba(255,255,255,.9)':'rgba(225,232,255,.7)';
   for(const y of [0,137]){ctx.fillStyle=edge;ctx.fillRect(0,y,104,13);}
   ctx.fillStyle=line;ctx.fillRect(0,13,104,.35);ctx.fillRect(0,136.65,104,.35);
   ctx.textBaseline='alphabetic';
-  if(foil){ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=.9;ctx.strokeRect(4.5,17.5,95,115);ctx.strokeStyle=rgba(FOILS[foil][1],.5);ctx.lineWidth=.35;ctx.strokeRect(6.3,19.3,91.4,111.4);}
+  if(foil&&!isCustomFx){ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=.9;ctx.strokeRect(4.5,17.5,95,115);ctx.strokeStyle=rgba(FOILS[foil][1],.5);ctx.lineWidth=.35;ctx.strokeRect(6.3,19.3,91.4,111.4);}
   if(back){
     ctx.strokeStyle=line;ctx.lineWidth=.35;if(!foil)ctx.strokeRect(8,24,88,104);
     if(kind.famous)paintFamousTitle(ctx,tr(kind.name),FOILS[foil][1],true);
-    else{ctx.fillStyle=foil?FOILS[foil][1]:'#ffffff';ctx.font='750 7px Archive,sans-serif';spacedText(ctx,tr(kind.name),52,78,2);}
+    else{ctx.fillStyle=isCustomFx?'#ffe89e':foil?FOILS[foil][1]:'#ffffff';ctx.font='750 7px Archive,sans-serif';spacedText(ctx,tr(kind.name),52,78,2);}
     return;
   }
-  if(family==='symbol')paintSymbol(ctx,kindName);
-  else if(family==='nation')paintNation(ctx,look);
-  else if(family==='era')paintEraIcon(ctx,look.base,ERA_ART[look.base][2]);
-  else if(family==='jewel')paintJewel(ctx,kindName);
-  else if(family==='famous')paintFamousEmblem(ctx,kind);
-  else{let g=ctx.createRadialGradient(52,64.6,22,52,64.6,32);g.addColorStop(0,'rgba(120,190,255,.6)');g.addColorStop(1,'rgba(120,190,255,0)');ctx.fillStyle=g;ctx.fillRect(0,20,104,100);
-    if(foil){ctx.fillStyle='#0a1638';ctx.beginPath();ctx.arc(52,64.6,26.5,0,TAU);ctx.fill();ctx.strokeStyle='#ffffff';ctx.lineWidth=1.2;ctx.stroke();}}
-  if(flatGlobe&&family==='globe'){ctx.save();ctx.setTransform(1,0,0,1,0,0);drawGlobe2D(ctx,52*s,64.6*s,23.9*s,kind.lon===null?1.9:kind.lon*Math.PI/180);ctx.restore();}
+  if(!isCustomFx){
+    if(family==='symbol')paintSymbol(ctx,kindName);
+    else if(family==='nation')paintNation(ctx,look);
+    else if(family==='era')paintEraIcon(ctx,look.base,ERA_ART[look.base][2]);
+    else if(family==='jewel')paintJewel(ctx,kindName);
+    else if(family==='famous')paintFamousEmblem(ctx,kind);
+    else{let g=ctx.createRadialGradient(52,64.6,22,52,64.6,32);g.addColorStop(0,'rgba(120,190,255,.6)');g.addColorStop(1,'rgba(120,190,255,0)');ctx.fillStyle=g;ctx.fillRect(0,20,104,100);
+      if(foil){ctx.fillStyle='#0a1638';ctx.beginPath();ctx.arc(52,64.6,26.5,0,TAU);ctx.fill();ctx.strokeStyle='#ffffff';ctx.lineWidth=1.2;ctx.stroke();}}
+    if(flatGlobe&&family==='globe'){ctx.save();ctx.setTransform(1,0,0,1,0,0);drawGlobe2D(ctx,52*s,64.6*s,23.9*s,kind.lon===null?1.9:kind.lon*Math.PI/180);ctx.restore();}
+  }
   // name plate
   const title=tr(kind.name),count=tr(packCards(packKey)+'张');
   if(kind.famous)paintFamousTitle(ctx,title,FOILS[foil][1],false);
@@ -3782,7 +3800,7 @@ function normalizeSave(raw){
   const rm=raw.market,str=v=>typeof v==='string'?v.slice(0,24):'';
   const market=rm&&Array.isArray(rm.offers)&&rm.offers.length===6&&rm.offers.every(validPackKey)?{slot:str(rm.slot),offers:rm.offers.slice(),claimed:Array.isArray(rm.claimed)?rm.claimed.filter(i=>Number.isInteger(i)&&i>=0&&i<6):[],goldClaimLevel:readGoldClaimLevel(rm),baseAt:Number.isFinite(rm.baseAt)?rm.baseAt:0}:null;
   const rt=raw.trophy,cnt=v=>Number.isSafeInteger(v)&&v>=0?v:0,cmap=(o,max)=>Object.fromEntries(Object.entries(o&&typeof o==='object'?o:{}).filter(([k,v])=>k.length<12&&Number.isSafeInteger(v)&&v>=0&&v<max).slice(0,80));
-  const trophy=rt&&typeof rt==='object'?{seen:cmap(rt.seen,20),n:rt.n&&typeof rt.n==='object'?cmap(rt.n,1e9):null,legacy:rt.n?undefined:{market:cnt(rt.market),gifts:cnt(rt.gifts),ads:cnt(rt.ads),streak:cnt(rt.streak)},kinds:Array.isArray(rt.kinds)?rt.kinds.filter(k=>typeof k==='string'&&!!PACK_KINDS[k]).slice(0,200):[],day:typeof rt.day==='string'?rt.day.slice(0,12):''}:null;
+  const trophy=rt&&typeof rt==='object'?{seen:cmap(rt.seen,20),claimed:cmap(rt.claimed,20),n:rt.n&&typeof rt.n==='object'?cmap(rt.n,1e9):null,legacy:rt.n?undefined:{market:cnt(rt.market),gifts:cnt(rt.gifts),ads:cnt(rt.ads),streak:cnt(rt.streak)},kinds:Array.isArray(rt.kinds)?rt.kinds.filter(k=>typeof k==='string'&&!!PACK_KINDS[k]).slice(0,200):[],day:typeof rt.day==='string'?rt.day.slice(0,12):''}:null;
   const level=raw.level&&Number.isSafeInteger(raw.level.lv)&&raw.level.lv>=1&&Number.isInteger(raw.level.charge)&&raw.level.charge>=0&&raw.level.charge<10?{lv:raw.level.lv,charge:raw.level.charge,tints:Array.isArray(raw.level.tints)?raw.level.tints.slice(0,raw.level.charge).map(t=>Math.max(0,Math.min(4,t|0))):[]}:{lv:1,charge:0,tints:[]};
   const freeUsed=Array.isArray(raw.freeUsed)?raw.freeUsed.filter(k=>typeof k==='string'&&k.length<20).slice(0,20):[];
   const giftDay=raw.giftDay&&typeof raw.giftDay.day==='string'&&Number.isInteger(raw.giftDay.count)?{day:raw.giftDay.day.slice(0,12),count:Math.max(0,raw.giftDay.count)}:null;
@@ -5352,6 +5370,10 @@ function renderBinder(){
   }
   if(binderFoilFilter==='any')ordered=ordered.filter(k=>Boolean(foilsMap[k]));
   else if(binderFoilFilter!=='all')ordered=ordered.filter(k=>foilsMap[k]===binderFoilFilter);
+  const showcaseBar=byId('binderShowcaseBar');
+  if(showcaseBar&&typeof cyberController!=='undefined'){
+    cyberController?.renderUrShowcase?.(showcaseBar);
+  }
   const mBar=byId('binderMilestoneBar');
   if(mBar&&typeof cyberController!=='undefined'){
     const mData=cyberController?.syncCollectionMilestones?.();
@@ -5573,14 +5595,38 @@ byId('binderMilestoneBar')?.addEventListener('click',event=>{
   if(!event.target.closest('#openMilestoneForgeBtn'))return;
   sfx('nav');cyberController?.openMilestoneForgeModal?.();
 });
-card.addEventListener('pointermove',event=>{
-  if(!card.classList.contains('cyber-foil-shatter'))return;
-  const r=card.getBoundingClientRect();
+function applyFoilTilt(el,event,maxDeg=9){
+  const r=el.getBoundingClientRect();
   if(!r.width||!r.height)return;
-  const mx=((event.clientX-r.left)/r.width*100).toFixed(1)+'%';
-  const my=((event.clientY-r.top)/r.height*100).toFixed(1)+'%';
-  card.style.setProperty('--mx',mx);
-  card.style.setProperty('--my',my);
+  const px=Math.max(0,Math.min(1,(event.clientX-r.left)/r.width));
+  const py=Math.max(0,Math.min(1,(event.clientY-r.top)/r.height));
+  const rx=((0.5-py)*maxDeg*2).toFixed(2)+'deg';
+  const ry=((px-0.5)*maxDeg*2).toFixed(2)+'deg';
+  const ang=Math.round(95+px*46)+'deg';
+  el.style.setProperty('--mx',(px*100).toFixed(1)+'%');
+  el.style.setProperty('--my',(py*100).toFixed(1)+'%');
+  el.style.setProperty('--rx',rx);
+  el.style.setProperty('--ry',ry);
+  el.style.setProperty('--foil-ang',ang);
+}
+function resetFoilTilt(el){
+  el.style.setProperty('--mx','50%');
+  el.style.setProperty('--my','50%');
+  el.style.setProperty('--rx','0deg');
+  el.style.setProperty('--ry','0deg');
+  el.style.setProperty('--foil-ang','118deg');
+}
+const isFoilEl=el=>el&&(el.classList.contains('cyber-foil-shatter')||el.classList.contains('cyber-foil-holo')||el.classList.contains('cyber-foil-cracked'));
+card.addEventListener('pointermove',event=>{if(isFoilEl(card))applyFoilTilt(card,event,9);});
+card.addEventListener('pointerleave',()=>{if(isFoilEl(card))resetFoilTilt(card);});
+let activeTiltBinder=null;
+byId('binderList')?.addEventListener('pointermove',event=>{
+  const item=event.target.closest('.binder-card');
+  if(activeTiltBinder&&activeTiltBinder!==item){resetFoilTilt(activeTiltBinder);activeTiltBinder=null;}
+  if(isFoilEl(item)){activeTiltBinder=item;applyFoilTilt(item,event,7);}
+});
+byId('binderList')?.addEventListener('pointerleave',()=>{
+  if(activeTiltBinder){resetFoilTilt(activeTiltBinder);activeTiltBinder=null;}
 });
 for(const [element,event] of [[binderSearch,'input'],[binderRegion,'change'],[binderEra,'change']]){
   element.addEventListener(event,()=>{binderPage=0;renderBinder();});
@@ -6625,7 +6671,7 @@ const TROPHY_GRADES=[['#f6f8fb','#8d98ac'],['#6aa8ff','#1d4fc0'],['#b98cff','#5a
 const TROPHY_ERAS=COLLECTION_ERA_STARTS;
 var trophyReady=false;
 const trophyFirstRun=!save.trophy||!save.trophy.n;
-{const old=save.trophy??{};save.trophy={seen:old.seen??{},n:old.n??old.legacy??{},kinds:old.kinds??[],day:old.day??''};}
+{const old=save.trophy??{};save.trophy={seen:old.seen??{},claimed:old.claimed??{},n:old.n??old.legacy??{},kinds:old.kinds??[],day:old.day??''};}
 const tn=key=>save.trophy.n[key]??0;
 // a rung is [goal, grade]; grade 0 white, 1 blue, 2 purple, 3 orange, 4 rainbow. Hard goals start on a higher grade.
 const TW=0,TB=1,TP=2,TO=3,TX=4;
@@ -6762,7 +6808,7 @@ function checkTrophies(quiet=false){
     const seen=save.trophy.seen[s.track.id]??0;
     if(s.reached>seen){
       save.trophy.seen[s.track.id]=s.reached;changed=true;
-      if(!quiet){for(let step=seen;step<s.reached;step++){const tier=stepGrade(s.track,step),before=save.level.lv;gainExp(tier);if(save.level.lv>before)trophyUpgradePending=true;dockCharges.push(chargeItem(tier,'dock','奖杯'));if(typeof cyberController!=='undefined')cyberController?.grantTrophyReward?.(tier);}bannerQueue.push({track:s.track,level:s.reached-1});}
+      if(!quiet){for(let step=seen;step<s.reached;step++){const tier=stepGrade(s.track,step),before=save.level.lv;gainExp(tier);if(save.level.lv>before)trophyUpgradePending=true;dockCharges.push(chargeItem(tier,'dock','奖杯'));}bannerQueue.push({track:s.track,level:s.reached-1});}
     }
   }
   if(changed){storeSave();nextBanner();flushTrophyExp();}
@@ -6790,23 +6836,103 @@ function trophyOnPack(packKey,people){ // counted at the tear; banners wait for 
   const h=new Date().getHours();if(h<5)add('night');else if(h<8)add('dawn');
 }
 // ---- the trophy screen ----
+function trophyRewardRank(grade){
+  if(grade>=3)return 4;
+  if(grade===2)return 3;
+  if(grade===1)return 2;
+  return 1;
+}
 function trophyRewardLabel(grade){
-  if(grade<=0)return '<span class="t-reward g0">奖：1 随机包</span>';
-  if(grade===1)return '<span class="t-reward g1">奖：2 随机包</span>';
-  if(grade===2)return '<span class="t-reward g2">奖：全稀有度特效包</span>';
-  return '<span class="t-reward g4">奖：SSR/UR 特效包</span>';
+  if(grade<=0)return '<span class="cyber-t-reward g0">奖：1 随机包</span>';
+  if(grade===1)return '<span class="cyber-t-reward g1">奖：2 随机包</span>';
+  if(grade===2)return '<span class="cyber-t-reward g2">奖：全稀有度特效包</span>';
+  return '<span class="cyber-t-reward g4">奖：SSR/UR 特效包</span>';
+}
+function claimTrophyTrack(trackId){
+  const states=trophyStates();
+  const s=states.find(x=>x.track.id===trackId);
+  if(!s)return 0;
+  if(!save.trophy.claimed)save.trophy.claimed={};
+  const claimed=Math.min(s.reached,save.trophy.claimed[trackId]??0);
+  if(s.reached<=claimed)return 0;
+  let count=0;
+  for(let step=claimed;step<s.reached;step++){
+    const grade=stepGrade(s.track,step);
+    cyberController?.grantTrophyReward?.(grade);
+    count++;
+  }
+  save.trophy.claimed[trackId]=s.reached;
+  storeSave();
+  renderTrophies(states);
+  return count;
+}
+function claimAllTrophies(){
+  const states=trophyStates();
+  if(!save.trophy.claimed)save.trophy.claimed={};
+  let total=0;
+  for(const s of states){
+    const claimed=Math.min(s.reached,save.trophy.claimed[s.track.id]??0);
+    if(s.reached>claimed){
+      for(let step=claimed;step<s.reached;step++){
+        cyberController?.grantTrophyReward?.(stepGrade(s.track,step));
+        total++;
+      }
+      save.trophy.claimed[s.track.id]=s.reached;
+    }
+  }
+  if(total>0){
+    storeSave();
+    renderTrophies(states);
+  }
+  return total;
 }
 function renderTrophies(states=trophyStates()){
-  const rows=states.slice().sort((a,b)=>a.done-b.done||b.ratio-a.ratio||b.reached-a.reached);
+  if(!save.trophy.claimed)save.trophy.claimed={};
+  const enriched=states.map(s=>{
+    const claimed=Math.min(s.reached,save.trophy.claimed[s.track.id]??0);
+    const pendingCount=Math.max(0,s.reached-claimed);
+    const claimable=pendingCount>0;
+    const displayGrade=claimable?stepGrade(s.track,s.reached-1):stepGrade(s.track,s.level);
+    const rewardRichness=trophyRewardRank(displayGrade);
+    return {s,claimed,pendingCount,claimable,displayGrade,rewardRichness};
+  });
+  // 排序：1.已完成未领取（按奖励丰厚度降序） 2.未完成（按奖励丰厚度降序，再按进度降序） 3.已领完
+  enriched.sort((a,b)=>{
+    if(a.claimable!==b.claimable)return a.claimable?-1:1;
+    const aAllDone=a.s.done&&!a.claimable,bAllDone=b.s.done&&!b.claimable;
+    if(aAllDone!==bAllDone)return aAllDone?1:-1;
+    if(b.rewardRichness!==a.rewardRichness)return b.rewardRichness-a.rewardRichness;
+    return b.s.ratio-a.s.ratio||b.s.reached-a.s.reached;
+  });
+  const totalClaimable=enriched.reduce((sum,x)=>sum+x.pendingCount,0);
+  const claimBar=byId('trophyClaimBar');
+  if(claimBar){
+    claimBar.hidden=totalClaimable<=0;
+    if(totalClaimable>0){
+      claimBar.innerHTML=`<span>🏆 共有 <b>${totalClaimable}</b> 份已完成奖杯奖励待领取</span><button type="button" class="arc-btn seal" id="trophyClaimAllBtn">一键领取全部 (${totalClaimable})</button>`;
+    }
+  }
   const got=states.reduce((n,s)=>n+s.reached,0),all=states.reduce((n,s)=>n+s.track.steps.length,0);
   domI18n.html(byId('trophyCount'),`<b>${got}</b> / ${all}`);
-  domI18n.html(byId('trophyList'),rows.map((s,i)=>{
+  domI18n.html(byId('trophyList'),enriched.map(({s,pendingCount,claimable,displayGrade},i)=>{
     const {track}=s,pips=track.steps.map((_,k)=>`<i class="${k<s.reached?'on':''}"></i>`).join('');
     const [name,goal]=trophyText(track,s.target),custom=I18N[LANG].ui.trophy[track.id]?' custom-goal':'';
-    const nextGrade=stepGrade(track,s.level);
-    return `<div class="trophy-row${custom}${s.done?' done':''}${s.reached?'':' none'}" style="--i:${Math.min(i,14)}">${cupIcon(stepGrade(track,s.reached-1))}<div class="t-main"><div class="t-head"><b>${name}</b>${s.done?'':trophyRewardLabel(nextGrade)}<span class="t-pips">${pips}</span></div><div class="t-goal">${goal}</div>${s.done?'':`<div class="t-bar"><i style="width:${Math.round(s.ratio*100)}%"></i></div>`}</div>${s.done?'':`<span class="t-num">${number(Math.min(s.value,s.target))}/${number(s.target)}</span>`}</div>`;
+    const allDone=s.done&&!claimable;
+    const rightEl=claimable
+      ?`<button type="button" class="cyber-t-claim-btn" data-trophy-claim="${track.id}">领取${pendingCount>1?` ×${pendingCount}`:''}</button>`
+      :(allDone?'<span class="t-num">已领完</span>':`<span class="t-num">${number(Math.min(s.value,s.target))}/${number(s.target)}</span>`);
+    return `<div class="trophy-row${custom}${claimable?' cyber-claimable':''}${allDone?' done':''}${s.reached?'':' none'}" style="--i:${Math.min(i,14)}">${cupIcon(stepGrade(track,s.reached-1))}<div class="t-main"><div class="t-head"><b>${name}</b>${allDone?'':trophyRewardLabel(displayGrade)}<span class="t-pips">${pips}</span></div><div class="t-goal">${goal}</div>${allDone?'':`<div class="t-bar"><i style="width:${Math.round(s.ratio*100)}%"></i></div>`}</div>${rightEl}</div>`;
   }).join(''));
 }
+byId('trophyClaimBar')?.addEventListener('click',event=>{
+  if(!event.target.closest('#trophyClaimAllBtn'))return;
+  claimAllTrophies();
+});
+byId('trophyList')?.addEventListener('click',event=>{
+  const btn=event.target.closest('[data-trophy-claim]');
+  if(!btn)return;
+  claimTrophyTrack(btn.dataset.trophyClaim);
+});
 function showTrophies(){
   if(navigationLocked()||screen==='trophy')return;
   sfx('nav');show('trophy');renderTrophies(checkTrophies());

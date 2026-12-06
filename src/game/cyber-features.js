@@ -74,7 +74,14 @@ export function defaultCyberState() {
     },
     milestones: {
       claimedIds: [],
-      tokens: 0,
+      tokens: 3, // 测试默认附赠 3 次定向铸造碎闪资格
+      testGrantDone: true,
+    },
+    bag: {
+      boxes: 2, // 测试默认附赠 2 个神秘道具盒子，方便直接体验 CS:GO 开箱
+      opened: 0,
+      urDropAt: {},
+      testBoxDone: true,
     },
     autoClaimCount: 0,
     autoClaimLogs: [],
@@ -130,6 +137,25 @@ export function normalizeCyberState(raw) {
     }
     const tk = Number(raw.milestones.tokens);
     if (Number.isSafeInteger(tk) && tk >= 0) base.milestones.tokens = tk;
+    base.milestones.testGrantDone = raw.milestones.testGrantDone === true;
+    if (!base.milestones.testGrantDone) {
+      base.milestones.tokens += 3;
+      base.milestones.testGrantDone = true;
+    }
+  }
+  if (raw.bag && typeof raw.bag === 'object') {
+    const bx = Number(raw.bag.boxes);
+    if (Number.isSafeInteger(bx) && bx >= 0) base.bag.boxes = bx;
+    const op = Number(raw.bag.opened);
+    if (Number.isSafeInteger(op) && op >= 0) base.bag.opened = op;
+    if (raw.bag.urDropAt && typeof raw.bag.urDropAt === 'object') {
+      base.bag.urDropAt = { ...raw.bag.urDropAt };
+    }
+    base.bag.testBoxDone = raw.bag.testBoxDone === true;
+    if (!base.bag.testBoxDone) {
+      base.bag.boxes += 2;
+      base.bag.testBoxDone = true;
+    }
   }
   if (Number.isSafeInteger(raw.autoClaimCount) && raw.autoClaimCount >= 0) {
     base.autoClaimCount = raw.autoClaimCount;
@@ -169,6 +195,8 @@ export function initCyberFeatures(api) {
   const furnaceBtn = document.getElementById('furnaceButton');
   const arenaBtn = document.getElementById('arenaButton');
   const arenaBadge = document.getElementById('arenaBadge');
+  const bagBtn = document.getElementById('bagButton');
+  const bagBadge = document.getElementById('bagBadge');
   const tickerEl = document.getElementById('cyberTicker');
   const toastHost = document.getElementById('cyberToastHost');
   const dialog = document.getElementById('dialog');
@@ -176,10 +204,13 @@ export function initCyberFeatures(api) {
 
   if (!switchBtn || !furnaceBtn || !arenaBtn || !dialog || !dialogBody) return null;
 
-  let activeModal = null; // 'switches' | 'furnace' | 'arena' | 'milestone' | null
+  let activeModal = null; // 'switches' | 'furnace' | 'arena' | 'milestone' | 'bag' | null
   let selectedKeys = [];
   let furnaceTargetTier = 0; // 默认选 N 阶
   let lastFurnaceResult = null;
+  let showcaseExpanded = false;
+  let boxSpinning = false;
+  let lastBoxPrize = null;
   let lastArenaBattle = null;
   let statusTicker = 0;
   let tickerFeed = SIMULATED_LUCKY_FEED.map((item) => ({ ...item, likes: 12 + Math.floor(Math.random() * 48) }));
@@ -238,6 +269,12 @@ export function initCyberFeatures(api) {
     if (arenaBadge) {
       arenaBadge.textContent = String(stamina);
       arenaBadge.hidden = stamina <= 0;
+    }
+    if (bagBadge) {
+      const pendingDaily = countPendingUrBoxes().total;
+      const totalBag = (cyber.bag?.boxes || 0) + pendingDaily;
+      bagBadge.textContent = String(totalBag);
+      bagBadge.hidden = totalBag <= 0;
     }
   }
 
@@ -621,6 +658,7 @@ export function initCyberFeatures(api) {
           <div style="font-size:12px;color:var(--arc-ink-2);">UR 碎闪链存证 <b>#${cyber.chain.length}</b></div>
         </div>
         <div class="furnace-altar flame-tier-${flameTier}${selectedKeys.length === CYBER_FURNACE_COST ? ' ready' : ''}" id="furnaceAltar">
+          <img class="furnace-magic-img" src="./assets/images/magic-circle.png" alt="" aria-hidden="true">
           ${circleSvg}
           <div class="furnace-flame-wrap" aria-hidden="true">
             <img class="furnace-flame" src="./assets/images/flame-vfx.png" alt="">
@@ -670,6 +708,14 @@ export function initCyberFeatures(api) {
     api.removeCards(picks.map((x) => x.key));
     selectedKeys = [];
     cyber.furnace.total += 1;
+
+    // 炼丹每次合卡均有 5% 几率额外掉落 1 个神秘道具盒子（进背包不自动开启）
+    if (!cyber.bag) cyber.bag = { boxes: 0, opened: 0, urDropAt: {}, testBoxDone: true };
+    if (Math.random() < 0.05) {
+      cyber.bag.boxes += 1;
+      showToast('🎁 丹火余韵！获得「神秘道具盒子 ×1」（已存入背包）', 'foil');
+      syncToolbarState();
+    }
 
     const roll = Math.random() * 100;
 
@@ -1146,6 +1192,361 @@ export function initCyberFeatures(api) {
     renderFurnacePanel();
   });
 
+  bagBtn?.addEventListener('click', () => {
+    if (api.navigationLocked()) return;
+    api.sfx('nav');
+    renderBagPanel();
+  });
+
+  // ===== 6. UR 碎闪每 24 小时产 1 个道具盒子 + 背包与 CS:GO 滚轮开箱 =====
+  const DAY_MS = 24 * 60 * 60 * 1000;
+
+  function getUrShatterEntries() {
+    const cyber = ensureCyber();
+    const save = api.getSave();
+    const list = [];
+    for (const blk of cyber.chain) {
+      if (blk.tier !== 4) continue;
+      if (!save.keys.includes(blk.cardKey)) continue;
+      if (cyber.foils[blk.cardKey] !== 'shatter') continue;
+      const person = api.loadCollectedPerson(blk.cardKey);
+      if (person) list.push({ block: blk, person });
+    }
+    return list;
+  }
+
+  function countPendingUrBoxes(now = Date.now()) {
+    const cyber = ensureCyber();
+    if (!cyber.bag) cyber.bag = { boxes: 0, opened: 0, urDropAt: {}, testBoxDone: true };
+    if (!cyber.bag.urDropAt) cyber.bag.urDropAt = {};
+    const entries = getUrShatterEntries();
+    let total = 0;
+    const perCard = new Map();
+    for (const { block } of entries) {
+      const lastAt = cyber.bag.urDropAt[block.cardKey] || block.timestamp || now;
+      const days = Math.floor(Math.max(0, now - lastAt) / DAY_MS);
+      const nextMs = days > 0 ? 0 : Math.max(0, DAY_MS - (now - lastAt));
+      total += days;
+      perCard.set(block.cardKey, { days, nextMs });
+    }
+    return { total, perCard, entries };
+  }
+
+  function claimAllUrDailyBoxes() {
+    const cyber = ensureCyber();
+    const now = Date.now();
+    const { total, perCard } = countPendingUrBoxes(now);
+    if (total <= 0) {
+      showToast('暂无可收取的 UR 碎闪每日盒子，满 24 小时后自动产出。');
+      return 0;
+    }
+    for (const [cardKey, info] of perCard.entries()) {
+      if (info.days > 0) {
+        const prev = cyber.bag.urDropAt[cardKey] || now - info.days * DAY_MS;
+        cyber.bag.urDropAt[cardKey] = prev + info.days * DAY_MS;
+      }
+    }
+    cyber.bag.boxes += total;
+    api.storeSave();
+    api.playPackRewardFx(4);
+    syncToolbarState();
+    showToast(`👑 已收取 UR 碎闪每日产出：神秘道具盒子 ×${total}`, 'foil');
+    return total;
+  }
+
+  const BOX_PRIZES = [
+    { id: 'forge', weight: 1, cls: 'r-gold', icon: '💎', label: '定向铸造碎闪资格 ×1' },
+    { id: 'fxAll', weight: 9, cls: 'r-purple', icon: '✨', label: '全稀有度特效包 ×1' },
+    { id: 'rand2', weight: 25, cls: 'r-blue', icon: '🎁', label: '随机卡包 ×2' },
+    { id: 'rand1', weight: 65, cls: 'r-common', icon: '📦', label: '随机卡包 ×1' },
+  ];
+
+  function rollBoxPrize() {
+    let r = Math.random() * 100;
+    for (const p of BOX_PRIZES) {
+      if ((r -= p.weight) < 0) return p;
+    }
+    return BOX_PRIZES[BOX_PRIZES.length - 1];
+  }
+
+  function renderBagPanel() {
+    const cyber = ensureCyber();
+    if (!cyber.bag) cyber.bag = { boxes: 0, opened: 0, urDropAt: {}, testBoxDone: true };
+    const daily = countPendingUrBoxes();
+    const tokens = cyber.milestones?.tokens || 0;
+
+    const previewCells = Array.from({ length: 12 }, (_, i) => {
+      const p = BOX_PRIZES[i % BOX_PRIZES.length];
+      return `<div class="csgo-cell ${p.cls}"><span>${p.icon}</span><div>${p.label}</div></div>`;
+    }).join('');
+
+    const lastResHtml = lastBoxPrize
+      ? `<div class="furnace-result ${lastBoxPrize.id === 'forge' ? 'foil' : 'upgrade'}"><strong>🎉 开箱结果：${lastBoxPrize.icon} ${api.safe(lastBoxPrize.label)}</strong>${lastBoxPrize.extra ? `<br>${api.safe(lastBoxPrize.extra)}` : ''}</div>`
+      : '';
+
+    const html = `
+      <div class="bag-wrap" data-cyber-panel="bag">
+        <div class="bag-grid">
+          <div class="bag-item-card">
+            <div class="bag-item-head">
+              <strong>🎁 神秘道具盒子</strong>
+              <span class="bag-item-count">×${cyber.bag.boxes}</span>
+            </div>
+            <small style="color:var(--arc-ink-2);font-size:12px;">来源：炼丹合卡 5% 掉落 / 每张 UR 碎闪卡每天产 1 个。<br>概率：1% 定向铸造碎闪资格 · 9% 全稀有度特效包 · 25% 随机2包 · 65% 随机1包。</small>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="arc-btn seal" data-bag-open-box ${cyber.bag.boxes <= 0 || boxSpinning ? 'disabled' : ''}>${boxSpinning ? '滚轮抽奖中…' : '开启 1 个道具盒子'}</button>
+              ${daily.total > 0 ? `<button type="button" class="arc-btn primary" data-bag-claim-ur>收取 UR 日产 +${daily.total}</button>` : ''}
+            </div>
+          </div>
+          <div class="bag-item-card">
+            <div class="bag-item-head">
+              <strong>💎 定向铸造碎闪资格</strong>
+              <span class="bag-item-count">×${tokens}</span>
+            </div>
+            <small style="color:var(--arc-ink-2);font-size:12px;">任选图鉴中任意一张卡片直接晋升 💎 碎闪（选 UR 同步铸造唯一区块链防伪编号）。</small>
+            <button type="button" class="arc-btn ${tokens > 0 ? 'primary' : ''}" data-bag-open-forge>前往定向铸造 (${tokens})</button>
+          </div>
+        </div>
+        <div class="csgo-stage">
+          <div class="csgo-pointer" aria-hidden="true"></div>
+          <div class="csgo-viewport" id="csgoViewport">
+            <div class="csgo-strip" id="csgoStrip">${previewCells}</div>
+          </div>
+        </div>
+        ${lastResHtml}
+        <div class="furnace-dup-summary">
+          <span>累计已开启道具盒子：<b>${cyber.bag.opened}</b> 个</span>
+          <span>UR 碎闪日产效率：<b>${daily.entries.length}</b> 个/天</span>
+        </div>
+      </div>
+    `;
+    activeModal = 'bag';
+    dialog.classList.add('cyber-wide-dialog');
+    api.openDialog('我的背包', html);
+    syncToolbarState();
+  }
+
+  function openMysteryBoxWithRoulette() {
+    const cyber = ensureCyber();
+    if (boxSpinning || !cyber.bag || cyber.bag.boxes <= 0) return;
+    boxSpinning = true;
+    cyber.bag.boxes -= 1;
+    cyber.bag.opened += 1;
+
+    // 预先掷出中奖结果并持久化，防止中途关闭弹窗丢奖励
+    const winner = rollBoxPrize();
+    let extra = '';
+    if (winner.id === 'forge') {
+      cyber.milestones.tokens = (cyber.milestones.tokens || 0) + 1;
+      extra = '已入账 1 次定向铸造碎闪资格，可在背包或图鉴中随时使用！';
+    } else if (winner.id === 'fxAll') {
+      api.grantSpecificPack('fxAll:1', 1);
+      extra = '全稀有度特效包已放入主页卡包托盘！';
+    } else if (winner.id === 'rand2') {
+      const r = api.grantRandomPacks(2);
+      extra = `获得：${r.names.join('、')}`;
+    } else {
+      const r = api.grantRandomPacks(1);
+      extra = `获得：${r.names.join('、')}`;
+    }
+    api.storeSave();
+    syncToolbarState();
+
+    const strip = document.getElementById('csgoStrip');
+    const viewport = document.getElementById('csgoViewport');
+    const openBtn = dialogBody.querySelector('[data-bag-open-box]');
+    if (openBtn) { openBtn.disabled = true; openBtn.textContent = '滚轮抽奖中…'; }
+
+    if (!strip || !viewport) {
+      boxSpinning = false;
+      lastBoxPrize = { ...winner, extra };
+      renderBagPanel();
+      return;
+    }
+
+    // 构造 38 格 CS:GO 开箱条，第 30 格为真实中奖格
+    const winIdx = 30;
+    const cells = Array.from({ length: 38 }, (_, idx) => {
+      const p = idx === winIdx ? winner : rollBoxPrize();
+      return `<div class="csgo-cell ${p.cls}"><span>${p.icon}</span><div>${p.label}</div></div>`;
+    });
+    strip.style.transition = 'none';
+    strip.style.transform = 'translateX(0px)';
+    strip.innerHTML = cells.join('');
+
+    const cellStride = 124; // 116px + 8px gap
+    const vpWidth = viewport.clientWidth || 680;
+    const jitter = Math.round((Math.random() - 0.5) * 64);
+    const targetX = winIdx * cellStride + 58 - vpWidth / 2 + jitter;
+
+    void strip.offsetWidth;
+    strip.style.transition = 'transform 4.1s cubic-bezier(0.08, 0.85, 0.14, 1)';
+    strip.style.transform = `translateX(-${Math.max(0, targetX)}px)`;
+
+    // 模拟滚轮越过指针的滴答音效
+    const tickDelays = [120, 260, 420, 610, 840, 1120, 1460, 1880, 2380, 2960, 3580];
+    tickDelays.forEach((ms) => setTimeout(() => { if (activeModal === 'bag' && dialog.open) api.sfx('tick'); }, ms));
+
+    setTimeout(() => {
+      boxSpinning = false;
+      lastBoxPrize = { ...winner, extra };
+      api.playPackRewardFx(winner.id === 'forge' ? 4 : winner.id === 'fxAll' ? 3 : 2, viewport);
+      if (winner.id === 'forge') {
+        showToast('💎 金光出货！道具盒子开出「定向铸造碎闪资格 ×1」！', 'foil');
+      } else {
+        showToast(`🎁 道具盒子开启：${winner.label}`);
+      }
+      if (activeModal === 'bag' && dialog.open) renderBagPanel();
+    }, 4250);
+  }
+
+  // ===== 7. UR 碎闪殿堂展柜 + 防伪证书 PNG 分享图导出 =====
+  function renderUrShowcase(container) {
+    if (!container) return;
+    const { total, perCard, entries } = countPendingUrBoxes();
+    if (!entries.length) {
+      container.hidden = true;
+      return;
+    }
+    container.hidden = false;
+    const gridHtml = showcaseExpanded
+      ? `<div class="showcase-grid">${entries.map(({ block, person }) => {
+          const info = perCard.get(block.cardKey) || { days: 0, nextMs: DAY_MS };
+          const dropText = info.days > 0 ? `可领 +${info.days} 盒` : `${padClock(info.nextMs / 1000)} 后产盒`;
+          return `<div class="showcase-card">
+            <div class="showcase-card-top">
+              <canvas width="96" height="96" data-showcase-portrait="${api.safe(block.cardKey)}"></canvas>
+              <div class="showcase-card-meta">
+                <b>${api.safe(api.nameOf(person))}</b>
+                <code>⛓ ${api.safe(formatBlockSerial(block))}</code>
+                <small style="font-size:10px;color:#dcbd84;">🎁 ${dropText}</small>
+              </div>
+            </div>
+            <div class="showcase-card-actions">
+              <button type="button" class="showcase-btn" data-chain-inspect="${block.index}">链上证书</button>
+              <button type="button" class="showcase-btn" data-showcase-export="${block.index}">导出防伪图</button>
+            </div>
+          </div>`;
+        }).join('')}</div>`
+      : '';
+
+    container.innerHTML = `
+      <div class="showcase-head">
+        <div>
+          <strong>👑 UR 碎闪殿堂展柜（${entries.length} 张镇馆真品）</strong>
+          <small>每张 UR 碎闪卡每 24 小时产出 1 个神秘道具盒子 · 支持导出链上防伪分享图</small>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          ${total > 0 ? `<button type="button" class="arc-btn seal" data-showcase-claim-all>收取日产盒子 +${total}</button>` : ''}
+          <button type="button" class="arc-btn" data-showcase-toggle>${showcaseExpanded ? '收起展柜' : '展开殿堂展柜'}</button>
+        </div>
+      </div>
+      ${gridHtml}
+    `;
+
+    if (showcaseExpanded) {
+      container.querySelectorAll('canvas[data-showcase-portrait]').forEach((c) => {
+        const p = api.loadCollectedPerson(c.dataset.showcasePortrait);
+        if (p) api.portrait(c, p);
+      });
+    }
+  }
+
+  function exportUrCertificatePng(blockIndex) {
+    const cyber = ensureCyber();
+    const block = cyber.chain.find((b) => b.index === Number(blockIndex));
+    if (!block) return;
+    const person = api.loadCollectedPerson(block.cardKey);
+    const canvas = document.createElement('canvas');
+    canvas.width = 720;
+    canvas.height = 960;
+    const ctx = canvas.getContext('2d');
+
+    // 黑金档案馆真品背景
+    const bg = ctx.createLinearGradient(0, 0, 720, 960);
+    bg.addColorStop(0, '#181224');
+    bg.addColorStop(0.5, '#271b33');
+    bg.addColorStop(1, '#1a141f');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 720, 960);
+
+    // 外金框
+    ctx.strokeStyle = '#f2c96b';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(24, 24, 672, 912);
+    ctx.strokeStyle = 'rgba(242,201,107,0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(36, 36, 648, 888);
+
+    // 标题
+    ctx.fillStyle = '#ffe89e';
+    ctx.font = 'bold 30px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('1000亿分之一 · UR 碎闪链上真品证书', 360, 96);
+
+    ctx.fillStyle = '#c9b79c';
+    ctx.font = '18px monospace';
+    ctx.fillText(`SERIAL ${formatBlockSerial(block)}  ·  BLOCK #${block.index}`, 360, 134);
+
+    // 绘制人物肖像
+    if (person) {
+      const pCanvas = document.createElement('canvas');
+      pCanvas.width = 480;
+      pCanvas.height = 252;
+      api.portrait(pCanvas, person);
+      ctx.save();
+      ctx.drawImage(pCanvas, 120, 170, 480, 252);
+      ctx.strokeStyle = '#ffe27a';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(120, 170, 480, 252);
+      ctx.restore();
+    }
+
+    // 档案名与信息
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 36px sans-serif';
+    ctx.fillText(`[UR 💎 碎闪] ${block.cardName}`, 360, 486);
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#f2e6cf';
+    ctx.font = '19px monospace';
+    const fullHash = block.fullHash || block.hash || '';
+    const lines = [
+      `铸造者档案 ID : ${block.playerId}`,
+      `绑定卡片键值  : ${block.cardKey}`,
+      `铸造时间戳    : ${new Date(block.timestamp).toLocaleString('zh-CN', { hour12: false })}`,
+      `PoW Nonce    : ${block.nonce}`,
+      `区块 SHA-256  : ${fullHash.slice(0, 32)}`,
+      `               ${fullHash.slice(32, 64)}`,
+      `验真状态      : ✓ 本地 SHA-256 哈希链校验通过`,
+    ];
+    lines.forEach((line, idx) => ctx.fillText(line, 68, 550 + idx * 34));
+
+    // 右下角绘制基于区块哈希的 13x13 防伪矩阵码（视觉防伪 QR）
+    const qrX = 516;
+    const qrY = 746;
+    const cell = 10;
+    ctx.fillStyle = '#fffaf0';
+    ctx.fillRect(qrX - 10, qrY - 10, 13 * cell + 20, 13 * cell + 20);
+    ctx.fillStyle = '#1b1428';
+    for (let r = 0; r < 13; r++) {
+      for (let c = 0; c < 13; c++) {
+        const isCorner = (r < 3 && c < 3) || (r < 3 && c > 9) || (r > 9 && c < 3);
+        const bit = parseInt(fullHash[(r * 13 + c) % Math.max(1, fullHash.length)] || '0', 16) & 1;
+        if (isCorner || bit) ctx.fillRect(qrX + c * cell, qrY + r * cell, cell - 1, cell - 1);
+      }
+    }
+    ctx.fillStyle = '#ffe89e';
+    ctx.font = '14px sans-serif';
+    ctx.fillText('防伪哈希矩阵', 534, 902);
+
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = `UR-Shatter-${formatBlockSerial(block).replace(/[^A-Z0-9#-]/gi, '_')}.png`;
+    a.click();
+    showToast('📸 已导出 UR 碎闪链上防伪分享图！', 'foil');
+  }
+
   arenaBtn.addEventListener('click', () => {
     if (api.navigationLocked()) return;
     api.sfx('nav');
@@ -1153,6 +1554,19 @@ export function initCyberFeatures(api) {
   });
 
   dialogBody.addEventListener('click', (event) => {
+    if (event.target.closest('[data-bag-open-box]')) {
+      openMysteryBoxWithRoulette();
+      return;
+    }
+    if (event.target.closest('[data-bag-claim-ur]')) {
+      claimAllUrDailyBoxes();
+      renderBagPanel();
+      return;
+    }
+    if (event.target.closest('[data-bag-open-forge]')) {
+      openMilestoneForgeModal();
+      return;
+    }
     const toggle = event.target.closest('[data-cyber-toggle]');
     if (toggle) {
       const key = toggle.dataset.cyberToggle;
@@ -1265,8 +1679,10 @@ export function initCyberFeatures(api) {
       finalizeArenaBattle(lastArenaBattle);
     }
     stopBattleRunner();
-    dialog.classList.remove('cyber-wide-dialog');
-    activeModal = null;
+    if (!dialog.open) {
+      dialog.classList.remove('cyber-wide-dialog');
+      activeModal = null;
+    }
   });
 
   // ===== 5. 图鉴全收集里程碑（定向铸造碎闪资格） =====
@@ -1378,13 +1794,33 @@ export function initCyberFeatures(api) {
     }
   }, 2000);
 
-  // 点击任意卡面上的区块链防伪编号，弹出 SHA-256 存证验真弹窗
+  // 点击任意卡面上的区块链防伪编号，或展柜按钮
   document.addEventListener('click', (event) => {
     const chainBtn = event.target.closest('[data-chain-inspect]');
-    if (!chainBtn) return;
-    event.stopPropagation();
-    api.sfx('nav');
-    showChainCertificate(chainBtn.dataset.chainInspect);
+    if (chainBtn) {
+      event.stopPropagation();
+      api.sfx('nav');
+      showChainCertificate(chainBtn.dataset.chainInspect);
+      return;
+    }
+    const expBtn = event.target.closest('[data-showcase-export]');
+    if (expBtn) {
+      event.stopPropagation();
+      api.sfx('claim');
+      exportUrCertificatePng(expBtn.dataset.showcaseExport);
+      return;
+    }
+    if (event.target.closest('[data-showcase-toggle]')) {
+      showcaseExpanded = !showcaseExpanded;
+      api.sfx('tick');
+      renderUrShowcase(document.getElementById('binderShowcaseBar'));
+      return;
+    }
+    if (event.target.closest('[data-showcase-claim-all]')) {
+      claimAllUrDailyBoxes();
+      renderUrShowcase(document.getElementById('binderShowcaseBar'));
+      return;
+    }
   });
 
   return {
@@ -1397,6 +1833,8 @@ export function initCyberFeatures(api) {
     grantTrophyReward,
     syncCollectionMilestones,
     openMilestoneForgeModal,
+    renderUrShowcase,
+    renderBagPanel,
     showChainCertificate,
     dispose: () => clearInterval(statusTicker),
   };
