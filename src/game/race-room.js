@@ -28,20 +28,25 @@ function saveNick(nick) {
   try { localStorage.setItem(NICK_KEY, String(nick || '').trim().slice(0, 14)); } catch { /* ignore */ }
 }
 
-function buildRoomUrl(roomId) {
+function buildRoomUrl(roomId, startPacks = 0) {
   const url = new URL(location.href);
   url.searchParams.set('race', roomId);
+  const p = Math.max(0, Math.min(100, Math.floor(Number(startPacks) || 0)));
+  if (p > 0) url.searchParams.set('packs', String(p));
+  else url.searchParams.delete('packs');
   return url.toString();
 }
 
 function buildMainUrl() {
   const url = new URL(location.href);
   url.searchParams.delete('race');
+  url.searchParams.delete('packs');
   return url.toString();
 }
 
 export function initRaceRoom(api) {
   const roomId = api.roomId || '';
+  const startPacks = Math.max(0, Math.min(100, Math.floor(Number(api.startPacks) || 0)));
   const raceBtn = document.getElementById('raceButton');
   const hud = document.getElementById('raceBoardHud');
   const dialog = document.getElementById('dialog');
@@ -176,9 +181,10 @@ export function initRaceRoom(api) {
     return '未连接';
   }
 
-  function copyRoomLink(code) {
-    const link = buildRoomUrl(code);
-    const done = () => api.showToast?.(`🔗 已复制竞技房链接（房号 ${code}），发给好友一起开新档冲榜！`, 'foil');
+  function copyRoomLink(code, packs = startPacks) {
+    const link = buildRoomUrl(code, packs);
+    const packTip = packs > 0 ? `，开局每人送 ${packs} 随机包` : '';
+    const done = () => api.showToast?.(`🔗 已复制竞技房链接（房号 ${code}${packTip}），发给好友一起开新档冲榜！`, 'foil');
     if (navigator.clipboard?.writeText) {
       navigator.clipboard.writeText(link).then(done).catch(() => {
         window.prompt('复制以下竞技房分享链接：', link);
@@ -238,7 +244,7 @@ export function initRaceRoom(api) {
         <div class="race-panel" data-race-panel="lobby">
           <div class="cyber-status-card" style="font-size:12.5px;">
             <div><b>🏁 4 人好友竞技冲榜模式</b>：创建一个专属房间链接发给朋友，所有人点开后自动进入<b>独立新存档</b>（绝不影响各自原主存档），抽卡/炼丹得分毫秒级实时同步！</div>
-            <div><b>计分规则</b>：图鉴卡片总分 + UR卡 <b>+300</b> + 碎闪卡 <b>+500</b> + 界限突破 <b>+800</b>。</div>
+            <div><b>市场加速与计分</b>：竞技房内<b>基础免费包每 45 秒发放</b>、<b>市场货架每 2 分钟刷新</b>；总分 = 图鉴评分和 + UR <b>+300</b> + 碎闪 <b>+500</b> + 界限突破 <b>+800</b>。</div>
           </div>
           <div class="race-form-row">
             <label for="raceNickInput">我的竞技昵称</label>
@@ -247,6 +253,18 @@ export function initRaceRoom(api) {
           <div class="race-lobby-card">
             <div class="race-lobby-title">🚀 创建新竞技房</div>
             <div class="race-lobby-desc">将为你生成随机房间号（例如 <code>${previewCode}</code>），并自动复制分享链接。</div>
+            <div class="race-pack-setting">
+              <label for="raceStartPacks">开局初始随机卡包（0~100）</label>
+              <div class="race-pack-controls">
+                <div class="race-pack-presets">
+                  <button type="button" class="race-preset-btn" data-race-pack-preset="10">10包</button>
+                  <button type="button" class="race-preset-btn active" data-race-pack-preset="20">20包</button>
+                  <button type="button" class="race-preset-btn" data-race-pack-preset="30">30包</button>
+                  <button type="button" class="race-preset-btn" data-race-pack-preset="50">50包</button>
+                </div>
+                <input id="raceStartPacks" class="race-input race-pack-num" type="number" min="0" max="100" value="20" aria-label="初始随机卡包数量">
+              </div>
+            </div>
             <button type="button" class="arc-btn seal" data-race-create="${previewCode}">创建并进入竞技房（复制链接）</button>
           </div>
           <div class="race-lobby-card">
@@ -263,7 +281,7 @@ export function initRaceRoom(api) {
       return;
     }
 
-    const link = buildRoomUrl(roomId);
+    const link = buildRoomUrl(roomId, startPacks);
     const boardHtml = list.length
       ? `<div class="race-board-table">${list.map((p, idx) => `
           <div class="race-board-row${p.id === me ? ' is-me' : ''}">
@@ -292,8 +310,8 @@ export function initRaceRoom(api) {
         </div>
         ${boardHtml}
         <div class="cyber-status-card" style="font-size:11.5px;">
-          <div><b>当前为独立新存档</b>（仅限本房 <code>#${api.safe(roomId)}</code>），退出后立即无损回到你原来的主存档。</div>
-          <div><b>计分公式</b>：图鉴评分和 + UR×300 + 碎闪×500 + 界限突破×800（每次抽卡/炼丹实时广播）。</div>
+          <div><b>当前为独立新存档</b>（房 <code>#${api.safe(roomId)}</code>${startPacks > 0 ? ` · 开局初始随机包 <b>${startPacks}</b> 个` : ''}），退出后立即无损回到你原来的主存档。</div>
+          <div><b>竞技市场加速</b>：基础免费包每 <b>45 秒</b> 发放 · 市场货架每 <b>2 分钟</b> 刷新 · 总分 = 图鉴评分和 + UR×300 + 碎闪×500 + 界限突破×800。</div>
         </div>
         <div class="furnace-actions">
           <button type="button" class="arc-btn" data-race-refresh>🔄 立即同步我的分数</button>
@@ -350,13 +368,24 @@ export function initRaceRoom(api) {
   });
 
   dialogBody?.addEventListener('click', (event) => {
+    const presetBtn = event.target.closest('[data-race-pack-preset]');
+    if (presetBtn) {
+      const val = presetBtn.dataset.racePackPreset;
+      const inp = document.getElementById('raceStartPacks');
+      if (inp) inp.value = val;
+      dialogBody.querySelectorAll('[data-race-pack-preset]').forEach((b) => b.classList.toggle('active', b === presetBtn));
+      api.sfx?.('tick');
+      return;
+    }
     const createBtn = event.target.closest('[data-race-create]');
     if (createBtn) {
       const nickInput = document.getElementById('raceNickInput');
       if (nickInput?.value.trim()) saveNick(nickInput.value.trim());
+      const packsInput = document.getElementById('raceStartPacks');
+      const packsVal = Math.max(0, Math.min(100, Math.floor(Number(packsInput?.value || 0))));
       const code = createBtn.dataset.raceCreate || randomRoomCode();
-      copyRoomLink(code);
-      setTimeout(() => { location.href = buildRoomUrl(code); }, 320);
+      copyRoomLink(code, packsVal);
+      setTimeout(() => { location.href = buildRoomUrl(code, packsVal); }, 320);
       return;
     }
     if (event.target.closest('[data-race-join]')) {
@@ -406,6 +435,14 @@ export function initRaceRoom(api) {
   // 如果当前 URL 处于竞技房中，立即建连 MQTT 并开启实时同步
   if (roomId) {
     raceBtn?.classList.add('is-race-active');
+    // 竞技房开局一次性发放设定的初始随机卡包（全员同一起跑线）
+    const save = api.getSave();
+    if (startPacks > 0 && save?.cyber && !save.cyber.raceStarterDone) {
+      save.cyber.raceStarterDone = true;
+      api.grantRandomPacks?.(startPacks);
+      api.storeSave?.();
+      setTimeout(() => api.showToast?.(`🎁 竞技房开局福利：已发放 ${startPacks} 个初始随机卡包！`, 'foil'), 600);
+    }
     api.setRaceTickerMode?.(roomId);
     const meData = computeMyMetrics();
     players.set(meData.id, meData);

@@ -3198,15 +3198,19 @@ export function initCyberFeatures(api) {
         leverBtn.addEventListener('pointermove', (e) => {
           if (!pulling) return;
           const dy = Math.max(0, Math.min(72, e.clientY - startY));
-          const deg = 180 - (dy / 72) * 145;
+          const ratio = dy / 72;
+          const rx = ratio * 68;
+          const sy = 1 - ratio * 0.72;
           leverArm.style.transition = 'none';
-          leverArm.style.transform = `rotate(${deg.toFixed(1)}deg) translateY(${(dy * 0.08).toFixed(1)}px)`;
+          leverArm.style.animation = 'none';
+          leverArm.style.transform = `perspective(220px) rotate(180deg) rotateX(${rx.toFixed(1)}deg) scaleY(${sy.toFixed(2)})`;
           if (dy >= 34) pulledEnough = true;
         });
         const finishPull = (isClickFallback) => {
           if (!pulling) return;
           pulling = false;
           leverArm.style.transition = '';
+          leverArm.style.animation = '';
           leverArm.style.transform = '';
           if (pulledEnough || isClickFallback) {
             spinTigerMachine();

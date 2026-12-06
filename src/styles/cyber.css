@@ -2582,7 +2582,7 @@ dialog.cyber-wide-dialog {
 .cyber-slot-pill {
   --energy-glow: 0;
   position: absolute;
-  top: 0px;
+  top: 22px;
   left: max(12px, calc(50% - 318px));
   z-index: 30;
   width: 78px;
@@ -3000,7 +3000,7 @@ dialog.cyber-wide-dialog {
     height: 18px;
   }
   .cyber-slot-pill {
-    top: 4px;
+    top: 14px;
     left: 6px;
     width: 78px;
     padding: 4px 5px;
@@ -3541,15 +3541,15 @@ dialog.cyber-wide-dialog {
   width: 10px;
   height: 76px;
   transform-origin: 5px 8px;
-  transform: rotate(180deg) translateY(0);
+  transform: perspective(220px) rotate(180deg) rotateX(0deg) scaleY(1);
   transition: transform 0.36s cubic-bezier(0.22, 1.28, 0.36, 1);
 }
 .tiger-lever-wrap:not([disabled]):not(.is-pulled) .tiger-lever-arm {
-  animation: cabinetLeverBeckon 1.35s ease-in-out infinite;
+  animation: cabinetLeverBeckon 1.25s ease-in-out infinite;
 }
 .tiger-lever-wrap.is-pulled .tiger-lever-arm {
   animation: none;
-  transform: rotate(35deg) translateY(6px);
+  transform: perspective(220px) rotate(180deg) rotateX(68deg) scaleY(0.28) translateY(-18px);
   transition: transform 0.18s cubic-bezier(0.32, 0.04, 0.68, 0.96);
 }
 .tiger-lever-shaft {
@@ -3578,8 +3578,8 @@ dialog.cyber-wide-dialog {
   animation: leverKnobGlow 1.35s ease-in-out infinite alternate;
 }
 @keyframes cabinetLeverBeckon {
-  0%, 100% { transform: rotate(180deg); }
-  45% { transform: rotate(206deg); }
+  0%, 100% { transform: perspective(220px) rotate(180deg) rotateX(0deg) scaleY(1); }
+  45% { transform: perspective(220px) rotate(180deg) rotateX(48deg) scaleY(0.68); }
 }
 @keyframes leverKnobGlow {
   from {
@@ -3770,17 +3770,71 @@ dialog.cyber-wide-dialog {
 .race-form-row.inline {
   flex-direction: row;
   align-items: center;
+  gap: 8px;
+}
+.race-form-row.inline .arc-btn,
+.race-join-row .arc-btn {
+  flex: 0 0 auto;
+  width: auto !important;
+  min-width: 96px;
+  height: 38px;
+  padding: 0 16px;
+  white-space: nowrap;
 }
 .race-input {
-  flex: 1;
-  min-width: 0;
-  height: 36px;
-  padding: 0 10px;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 120px;
+  height: 38px;
+  padding: 0 12px;
   border-radius: 9px;
   border: 1px solid var(--arc-line, #d8cdb4);
   background: #fffdf8;
   color: var(--arc-ink, #221b25);
   font-size: 13px;
+  box-sizing: border-box;
+}
+.race-pack-setting {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--arc-ink-2, #5c5460);
+}
+.race-pack-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.race-pack-presets {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.race-preset-btn {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--arc-line, #d8cdb4);
+  background: #fffdf8;
+  color: #5b370b;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.race-preset-btn.active {
+  background: linear-gradient(180deg, #fff5d8, #f3d796);
+  border-color: #c99238;
+}
+.race-pack-num {
+  flex: 0 0 82px !important;
+  min-width: 82px !important;
+  width: 82px !important;
+  height: 32px !important;
+  text-align: center;
+  font-weight: 800;
 }
 .race-lobby-card {
   display: flex;
@@ -3803,7 +3857,8 @@ dialog.cyber-wide-dialog {
 }
 .race-join-row {
   display: flex;
-  gap: 8px;
+  align-items: center;
+  gap: 10px;
 }
 .race-share-box {
   display: flex;

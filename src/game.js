@@ -3763,6 +3763,7 @@ function advanceDrama(state,person,queue){
 }
 
 const RACE_ROOM_ID=(()=>{try{const raw=new URLSearchParams(location.search).get('race')||'';const clean=raw.trim().toUpperCase().replace(/[^A-Z0-9_-]/g,'').slice(0,16);return clean.length>=4?clean:'';}catch{return '';}})();
+const RACE_START_PACKS=(()=>{try{const n=parseInt(new URLSearchParams(location.search).get('packs')||'0',10);return Number.isFinite(n)?Math.max(0,Math.min(100,n)):0;}catch{return 0;}})();
 const STORE=RACE_ROOM_ID?`human-archive-race-${RACE_ROOM_ID}`:'human-archive-pixel-2';
 let storageIssue=false;
 function validKey(key){
@@ -5795,7 +5796,7 @@ for(const el of document.querySelectorAll('[data-entry]'))domI18n.html(el,ENTRY_
 
 /* ---------- market: the shelf resets on each quarter hour ---------- */
 const dayKey=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-const SHELF_INTERVAL=15*60*1000;
+const SHELF_INTERVAL=RACE_ROOM_ID?2*60*1000:15*60*1000;
 const shelfSlot=now=>Math.floor(now/SHELF_INTERVAL);
 const slotKey=now=>'15m#'+shelfSlot(now);
 const SHELF_WEIGHTS=[[30,'normal'],[12,'blue'],[6,'purple'],[2,'gold']];
@@ -5834,7 +5835,7 @@ function goldNeed(m){
 }
 const goldTaken=m=>save.level.lv<goldNeed(m);
 // five basic packs, taken again five minutes after each claim
-const BASE_GIFT=BASIC_PACK,BASE_GIFT_N=5,BASE_CD=5*60*1000;
+const BASE_GIFT=BASIC_PACK,BASE_GIFT_N=5,BASE_CD=RACE_ROOM_ID?45*1000:5*60*1000;
 const baseLeft=m=>Math.max(0,(m.baseAt??0)+BASE_CD-Date.now());
 function updateMarketDot(){
   const m=marketState(),free=(goldTaken(m)?0:1)+(baseLeft(m)?0:1)+m.offers.length-m.claimed.length,button=byId('marketButton');
@@ -7483,9 +7484,24 @@ var cyberController = initCyberFeatures({
 void cyberController;
 var raceController = initRaceRoom({
   roomId: RACE_ROOM_ID,
+  startPacks: RACE_START_PACKS,
   getSave: () => save,
+  storeSave,
   getPlayerId: () => save.cyber?.playerId || 'ARC-PLAYER',
   loadCollectedPerson,
+  grantRandomPacks: (count = 1) => {
+    const names = [];
+    for (let i = 0; i < count; i++) {
+      const kindKey = RANDOM_REWARD_POOL[Math.floor(Math.random() * RANDOM_REWARD_POOL.length)] || 'base';
+      const packKey = `${kindKey}:1`;
+      save.packs[packKey] = (save.packs[packKey] ?? 0) + 1;
+      names.push(packKind(packKey).name);
+    }
+    storeSave();
+    renderTray();
+    syncCurrentPack();
+    return { count, names };
+  },
   nameOf,
   safe,
   sfx,
