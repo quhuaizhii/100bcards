@@ -379,9 +379,12 @@ export function initCyberFeatures(api) {
     if (add <= 0) return;
     if (fromDraw) {
       const buffs = getShowcaseBuffs().totals;
-      if (buffs.slotEnergyPct !== 0) add = add * Math.max(0.2, 1 + buffs.slotEnergyPct / 100);
+      if (buffs.slotEnergyPct !== 0) add = add * Math.max(0.1, 1 + buffs.slotEnergyPct / 100);
     }
-    const finalAdd = Math.max(1, Math.round(add));
+    const whole = Math.floor(add);
+    const frac = add - whole;
+    const finalAdd = whole + (Math.random() < frac ? 1 : 0);
+    if (finalAdd <= 0) return;
     const cyber = ensureCyber();
     if (!cyber.slot) cyber.slot = { energy: 0, feverUntil: 0, wins: 0, losses: 0, testEnergyDone: true };
     cyber.slot.energy = (cyber.slot.energy || 0) + finalAdd; // 累计无上限
@@ -757,7 +760,7 @@ export function initCyberFeatures(api) {
     if (cyber.foils[key] === 'shatter') return null;
     const buffs = getShowcaseBuffs().totals;
     const baseRate = isFeverActive() ? 0.002 : 0.001;
-    const rate = baseRate * (1 + (buffs.naturalShatterPct || 0) / 100);
+    const rate = baseRate * Math.max(0.05, 1 + (buffs.naturalShatterPct || 0) / 100);
     if (Math.random() >= rate) return null;
     const block = mintShatterForCard(person, key);
     const serialNote = block ? ` · 防伪 ${formatBlockSerial(block)}` : '';
@@ -1089,7 +1092,8 @@ export function initCyberFeatures(api) {
           boxes += 1;
         }
         const roll = Math.random() * 100;
-        const fMult = isFeverActive() ? 2 : 1;
+        const showcaseBuffs = getShowcaseBuffs().totals;
+        const fMult = (isFeverActive() ? 2 : 1) * Math.max(0.15, 1 + (showcaseBuffs.furnaceRatePct || 0) / 100);
         if (targetTier === 4) {
           if (roll < 1 * fMult) {
             cyber.furnace.shatterPacks += 1;
@@ -1180,7 +1184,8 @@ export function initCyberFeatures(api) {
       }
 
       const roll = Math.random() * 100;
-      const fMult = isFeverActive() ? 2 : 1;
+      const showcaseBuffs = getShowcaseBuffs().totals;
+      const fMult = (isFeverActive() ? 2 : 1) * Math.max(0.15, 1 + (showcaseBuffs.furnaceRatePct || 0) / 100);
       if (inputTier === 4) {
         if (roll < 1 * fMult) {
           cyber.furnace.shatterPacks += 1;
@@ -1477,9 +1482,11 @@ export function initCyberFeatures(api) {
     const playerTeam = playerKeys.map((key) => ({ key, person: api.loadCollectedPerson(key) }));
     const playerEval = evaluateBonds(playerTeam, cyber.foils);
     const showcaseTotals = getShowcaseBuffs().totals;
-    if (showcaseTotals.arenaPowerPct > 0) {
-      playerEval.totalPower = Math.round(playerEval.totalPower * (1 + showcaseTotals.arenaPowerPct / 100));
-      playerEval.bonds.push(`👑 殿堂词条 +${showcaseTotals.arenaPowerPct}%`);
+    if (showcaseTotals.arenaPowerPct !== 0) {
+      const mult = Math.max(0.2, 1 + showcaseTotals.arenaPowerPct / 100);
+      playerEval.totalPower = Math.max(1, Math.round(playerEval.totalPower * mult));
+      const sign = showcaseTotals.arenaPowerPct > 0 ? '+' : '';
+      playerEval.bonds.push(`👑 殿堂词条 ${sign}${showcaseTotals.arenaPowerPct}%`);
     }
     if (showcaseTotals.arenaNoDodge) {
       playerEval.bonds.push('🎯 跨时代降维(必中)');
@@ -1692,7 +1699,7 @@ export function initCyberFeatures(api) {
     for (const { block } of entries) {
       const lastAt = cyber.bag.urDropAt[block.cardKey] || block.timestamp || now;
       const days = Math.floor(Math.max(0, now - lastAt) / DAY_MS);
-      const ratePerDay = 1 + (totals.dailyBoxMap.get(block.cardKey) || 0);
+      const ratePerDay = Math.max(0, 1 + (totals.dailyBoxMap.get(block.cardKey) || 0));
       const count = days * ratePerDay;
       const nextMs = days > 0 ? 0 : Math.max(0, DAY_MS - (now - lastAt));
       total += count;
@@ -3027,6 +3034,11 @@ export function initCyberFeatures(api) {
         rewardText = `📦 随机卡包 ×1（${res.names.join('、')}）`;
       }
     }
+    const extraPetPacks = Math.max(0, Math.floor(getShowcaseBuffs().totals.petExtraPack || 0));
+    if (extraPetPacks > 0) {
+      const bonusRes = api.grantRandomPacks(extraPetPacks);
+      rewardText += ` + 👑 展柜词条加赠 随机包 ×${extraPetPacks}（${bonusRes.names.join('、')}）`;
+    }
     api.storeSave();
     syncToolbarState();
 
@@ -3393,6 +3405,9 @@ export function initCyberFeatures(api) {
   const DICE_FACES = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
   const TIGER_SYMBOLS = [
     { id: 'stone', icon: '🌌', label: '突破石' },
+    { id: 'shatterHigh', icon: '💠', label: '高阶碎闪' },
+    { id: 'fxHigh', icon: '🌟', label: '高阶特效' },
+    { id: 'fxAll', icon: '✨', label: '全稀特效' },
     { id: 'fever', icon: '🔥', label: '双倍狂热' },
     { id: 'box', icon: '🎁', label: '道具盒' },
     { id: 'pack', icon: '📦', label: '随机包' },
@@ -3415,7 +3430,7 @@ export function initCyberFeatures(api) {
       ? `<div class="slot-fever-banner" id="slotFeverBanner">🔥 欧气狂热时间生效中！全渠道特效/碎闪爆率 <b>×2</b> · 剩余 <b>${padClock(feverLeftMs / 1000)}</b></div>`
       : '';
 
-    const idleReels = lastTigerResult?.reels || [TIGER_SYMBOLS[4], TIGER_SYMBOLS[4], TIGER_SYMBOLS[4]];
+    const idleReels = lastTigerResult?.reels || [TIGER_SYMBOLS[7], TIGER_SYMBOLS[7], TIGER_SYMBOLS[7]];
     const machineHtml = `
       <div class="tiger-slot-stage">
         <div class="tiger-cabinet-box${lastTigerResult?.win ? ' is-win' : ''}" id="tigerCabinetBox">
@@ -3456,7 +3471,7 @@ export function initCyberFeatures(api) {
         </div>` : ''}
       <div class="cyber-status-card" style="font-size:12px;">
         <div><b>充能规则</b>：每次抽卡 <b>+1%</b>；炼丹炼出特效卡按稀有度充能：N <b>+5%</b> / R <b>+10%</b> / SR <b>+25%</b> / SSR <b>+80%</b> / UR <b>+200%</b>，累计无上限。</div>
-        <div><b>老虎机三连奖池</b>：📦 随机卡包 ×1~3 · 🎁 神秘道具盒子 ×1（进背包）· 🔥 5 分钟<b>「欧气狂热时间（双倍特效爆率）」</b>· 🌌 终极奖励<b>「界限突破石」</b>（仅限 UR 碎闪突破 1~5 倍面板与二选一全息进化）。</div>
+        <div><b>老虎机三连奖池</b>：💠 <b>2% 高阶碎闪卡包</b> · 🌟 <b>5% 高阶特效包</b> · ✨ <b>9% 全稀有度特效包</b> · 🌌 4% 界限突破石 · 🔥 8% 5分钟双倍特效狂热 · 🎁 10% 神秘道具盒子 · 📦 14% 随机卡包 ×1~3。</div>
       </div>
     `;
 
@@ -3577,35 +3592,59 @@ export function initCyberFeatures(api) {
     slotRolling = true;
     cyber.slot.energy = Math.max(0, Math.floor(cyber.slot.energy - SLOT_ROLL_COST));
 
-    // 41% 中奖（三连出货）/ 59% 未中奖
-    const win = Math.random() < 0.41;
+    // 精准全盘概率（0~100%）：
+    // 2% 高阶碎闪卡包 · 5% 高阶特效包 · 9% 全稀有度特效包 · 4% 界限突破石 · 8% 欧气狂热 · 10% 神秘盒子 · 14% 随机卡包×1~3（总计 52% 中奖 / 48% 未中奖）
+    const spinRoll = Math.random() * 100;
+    const symById = (id) => TIGER_SYMBOLS.find((s) => s.id === id) || TIGER_SYMBOLS[0];
+    let win = spinRoll < 52;
     let reels;
     let detail = '三轴未连成一线，老虎机吞下了能量，再来一局！';
     let rewardTier = 0;
 
     if (win) {
       cyber.slot.wins = (cyber.slot.wins || 0) + 1;
-      const prizeRoll = Math.random();
-      if (prizeRoll < 0.10) {
+      if (spinRoll < 2) {
+        api.grantSpecificPack('shatterHigh:1', 1);
+        const s = symById('shatterHigh');
+        reels = [s, s, s];
+        detail = '💠 顶级 2% 虹彩出货！爆出「高阶碎闪卡包 ×1」（70% SSR / 30% UR 且必出碎闪）！';
+        rewardTier = 4;
+      } else if (spinRoll < 7) {
+        api.grantSpecificPack('fxHigh:1', 1);
+        const s = symById('fxHigh');
+        reels = [s, s, s];
+        detail = '🌟 5% 金光出货！爆出「高阶特效包 ×1」（70% SSR / 30% UR 必带特效）！';
+        rewardTier = 4;
+      } else if (spinRoll < 16) {
+        api.grantSpecificPack('fxAll:1', 1);
+        const s = symById('fxAll');
+        reels = [s, s, s];
+        detail = '✨ 9% 紫光出货！爆出「全稀有度特效包 ×1」（必带闪/碎/碎闪特效）！';
+        rewardTier = 3;
+      } else if (spinRoll < 20) {
         cyber.bag.limitStones = (cyber.bag.limitStones || 0) + 1;
-        reels = [TIGER_SYMBOLS[0], TIGER_SYMBOLS[0], TIGER_SYMBOLS[0]];
+        const s = symById('stone');
+        reels = [s, s, s];
         detail = '🌌 终极 777！爆出「界限突破石 ×1」（已存入背包，仅限 UR 碎闪使用）！';
         rewardTier = 4;
-      } else if (prizeRoll < 0.30) {
+      } else if (spinRoll < 28) {
         const base = Math.max(Date.now(), cyber.slot.feverUntil || 0);
         cyber.slot.feverUntil = base + FEVER_DURATION_MS;
-        reels = [TIGER_SYMBOLS[1], TIGER_SYMBOLS[1], TIGER_SYMBOLS[1]];
+        const s = symById('fever');
+        reels = [s, s, s];
         detail = '🔥 触发 5 分钟「欧气狂热时间」！全渠道特效与碎闪爆率翻倍（×2）！';
         rewardTier = 3;
-      } else if (prizeRoll < 0.58) {
+      } else if (spinRoll < 38) {
         cyber.bag.boxes = (cyber.bag.boxes || 0) + 1;
-        reels = [TIGER_SYMBOLS[2], TIGER_SYMBOLS[2], TIGER_SYMBOLS[2]];
+        const s = symById('box');
+        reels = [s, s, s];
         detail = '🎁 退币口吐出「神秘道具盒子 ×1」（已直接塞进背包）！';
         rewardTier = 2;
       } else {
         const packCount = 1 + Math.floor(Math.random() * 3);
         const granted = api.grantRandomPacks(packCount);
-        reels = [TIGER_SYMBOLS[3], TIGER_SYMBOLS[3], TIGER_SYMBOLS[3]];
+        const s = symById('pack');
+        reels = [s, s, s];
         detail = `📦 爆出 ${packCount} 个随机卡包：${granted.names.join('、')}`;
         rewardTier = 2;
       }
@@ -3690,8 +3729,7 @@ export function initCyberFeatures(api) {
         if (raceTickerOnly) {
           api.onRaceHighlight?.({ kind: 'slot', detail: reels[0]?.label || '大奖', tier: rewardTier === 4 ? 'UR' : 'SSR' });
         }
-        if (rewardTier === 4) showToast('🌌 终极 777！时空🐯机爆出「界限突破石 ×1」！', 'foil');
-        else if (rewardTier === 3) showToast('🔥 欧气狂热时间开启！5 分钟双倍特效爆率！', 'foil');
+        if (rewardTier >= 3) showToast(`🐯 时空🐯机大奖！${detail}`, 'foil');
         else showToast(`🐯 时空🐯机中奖！${detail}`);
       } else {
         showToast('🐯 时空🐯机未连成三连，再来一局！');
