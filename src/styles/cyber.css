@@ -4086,48 +4086,68 @@ dialog.cyber-wide-dialog {
   border-color: rgba(242, 201, 107, 0.3);
   color: #f6ead4;
 }
-.lb-affix-pill.gold {
-  border-color: #d49b35;
-  background: linear-gradient(90deg, rgba(255, 244, 208, 0.92), rgba(255, 232, 178, 0.88));
-  color: #5b3306;
+/* 五级词条底色：蓝(精良) -> 紫(史诗) -> 橙(传说) -> 红(神话) 递增正面，黑为负面诅咒 */
+.lb-affix-pill.blue {
+  border-color: #3b82f6;
+  background: linear-gradient(90deg, #e8f2ff, #d5e7ff);
+  color: #16418a;
 }
-.showcase-affix-board .lb-affix-pill.gold {
-  background: linear-gradient(90deg, rgba(132, 86, 16, 0.55), rgba(82, 52, 12, 0.65));
-  color: #ffe8a3;
+.showcase-affix-board .lb-affix-pill.blue {
+  background: linear-gradient(90deg, rgba(24, 72, 148, 0.72), rgba(18, 52, 112, 0.78));
+  border-color: rgba(110, 178, 255, 0.55);
+  color: #dbeeff;
 }
 .lb-affix-pill.purple {
-  border-color: #9e6ce0;
-  background: rgba(244, 236, 255, 0.9);
-  color: #46217a;
+  border-color: #9333ea;
+  background: linear-gradient(90deg, #f3e8ff, #e7d1ff);
+  color: #4c1d8c;
 }
 .showcase-affix-board .lb-affix-pill.purple {
-  background: rgba(84, 42, 136, 0.5);
-  color: #e8d4ff;
+  background: linear-gradient(90deg, rgba(88, 34, 152, 0.74), rgba(62, 22, 112, 0.8));
+  border-color: rgba(196, 142, 255, 0.6);
+  color: #f0e0ff;
 }
+.lb-affix-pill.orange,
+.lb-affix-pill.gold {
+  border-color: #ea580c;
+  background: linear-gradient(90deg, #fff0db, #ffd9a8);
+  color: #8a3206;
+}
+.showcase-affix-board .lb-affix-pill.orange,
+.showcase-affix-board .lb-affix-pill.gold {
+  background: linear-gradient(90deg, rgba(168, 72, 12, 0.78), rgba(124, 48, 8, 0.84));
+  border-color: rgba(255, 178, 92, 0.68);
+  color: #ffebd0;
+}
+.lb-affix-pill.red,
 .lb-affix-pill.mythic {
-  border-color: #ff7ad9;
-  background: linear-gradient(90deg, #32164a, #6c1e5c, #1c4c6b);
-  color: #fff3b0;
-  box-shadow: 0 0 10px rgba(255, 130, 224, 0.45);
+  border-color: #dc2626;
+  background: linear-gradient(90deg, #fee2e2, #fecaca);
+  color: #881313;
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.35);
 }
+.showcase-affix-board .lb-affix-pill.red,
+.showcase-affix-board .lb-affix-pill.mythic {
+  background: linear-gradient(90deg, rgba(168, 22, 32, 0.85), rgba(118, 12, 24, 0.9));
+  border-color: rgba(255, 126, 134, 0.78);
+  color: #ffe4e6;
+  box-shadow: 0 0 12px rgba(255, 76, 86, 0.42);
+}
+.lb-affix-pill.black,
 .lb-affix-pill.curse {
-  border-color: #c83e3e;
-  background: linear-gradient(90deg, #fff0f0, #fde2e2);
-  color: #8b1616;
+  border-color: #4b5563;
+  background: linear-gradient(90deg, #1f2229, #111318);
+  color: #f3f4f6;
 }
+.showcase-affix-board .lb-affix-pill.black,
 .showcase-affix-board .lb-affix-pill.curse {
-  background: linear-gradient(90deg, rgba(128, 22, 22, 0.68), rgba(78, 14, 18, 0.72));
-  border-color: rgba(255, 118, 118, 0.55);
-  color: #ffd0d0;
-}
-.lb-mini-tag.curse {
-  background: #fde2e2;
-  color: #8b1616;
-  border-color: #d65a5a;
+  background: linear-gradient(90deg, #0c0d11, #191a20);
+  border-color: #6b7280;
+  color: #fca5a5;
 }
 .lb-affix-pill small {
   font-size: 11px;
-  opacity: 0.88;
+  opacity: 0.9;
 }
 .showcase-card-affixes,
 .card-lb-affixes {
@@ -4141,24 +4161,157 @@ dialog.cyber-wide-dialog {
   border-radius: 999px;
   font-size: 10px;
   font-weight: 800;
-  background: #f3e6cc;
-  color: #5b370b;
-  border: 1px solid #d4b072;
+  background: #e8f2ff;
+  color: #16418a;
+  border: 1px solid #60a5fa;
 }
-.lb-mini-tag.gold {
-  background: #ffe8a3;
-  color: #6b3b06;
-  border-color: #d6992c;
+.lb-mini-tag.blue {
+  background: #dbeafe;
+  color: #1e40af;
+  border-color: #60a5fa;
 }
 .lb-mini-tag.purple {
-  background: #ede0ff;
-  color: #4f228c;
-  border-color: #a678e8;
+  background: #ede9fe;
+  color: #5b21b6;
+  border-color: #a78bfa;
 }
+.lb-mini-tag.orange,
+.lb-mini-tag.gold {
+  background: #ffedd5;
+  color: #9a3412;
+  border-color: #fb923c;
+}
+.lb-mini-tag.red,
 .lb-mini-tag.mythic {
-  background: linear-gradient(90deg, #3b1959, #88236d);
-  color: #fff0a6;
-  border-color: #ff8ae0;
+  background: #fee2e2;
+  color: #991b1b;
+  border-color: #f87171;
+  box-shadow: 0 0 6px rgba(239, 68, 68, 0.32);
+}
+.lb-mini-tag.black,
+.lb-mini-tag.curse {
+  background: #18191f;
+  color: #fca5a5;
+  border-color: #525866;
+}
+
+/* 殿堂展柜 5 生效槽位横排布局 */
+.showcase-slots-section {
+  margin: 10px 0 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 248, 228, 0.06);
+  border: 1px solid rgba(242, 201, 107, 0.34);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.showcase-slots-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.showcase-slot-box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 92px;
+  padding: 6px;
+  border-radius: 10px;
+  border: 1px dashed rgba(242, 201, 107, 0.48);
+  background: rgba(20, 14, 30, 0.45);
+  color: #f2e4c6;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.16s ease, background 0.16s ease;
+}
+.showcase-slot-box:hover {
+  transform: translateY(-1px);
+  border-color: #ffe28a;
+  background: rgba(42, 28, 56, 0.65);
+}
+.showcase-slot-box.is-filled {
+  border-style: solid;
+  border-color: rgba(242, 201, 107, 0.72);
+  background: linear-gradient(180deg, rgba(46, 32, 62, 0.78), rgba(24, 16, 36, 0.85));
+}
+.showcase-slot-box.is-empty b {
+  font-size: 11px;
+  color: #e6cfa0;
+}
+.slot-top-row {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.slot-num {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #f2c96b;
+}
+.slot-remove-btn {
+  border: none;
+  background: rgba(255, 255, 255, 0.12);
+  color: #f6e7c8;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  font-size: 11px;
+  line-height: 16px;
+  padding: 0;
+  cursor: pointer;
+}
+.slot-remove-btn:hover {
+  background: rgba(220, 38, 38, 0.75);
+  color: #fff;
+}
+.showcase-slot-box canvas {
+  width: 100%;
+  max-width: 72px;
+  height: 36px;
+  border-radius: 5px;
+  border: 1px solid rgba(242, 201, 107, 0.45);
+  image-rendering: pixelated;
+}
+.slot-card-name {
+  width: 100%;
+  font-size: 10.5px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #fff5d6;
+}
+.slot-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 10px;
+}
+.slot-dots small {
+  font-size: 9px;
+  color: #b7a88e;
+}
+.slot-affix-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.slot-affix-dot.blue { background: #3b82f6; }
+.slot-affix-dot.purple { background: #a855f7; }
+.slot-affix-dot.orange { background: #f97316; }
+.slot-affix-dot.red { background: #ef4444; box-shadow: 0 0 6px #ef4444; }
+.slot-affix-dot.black { background: #111318; border: 1px solid #9ca3af; }
+
+@media (max-width: 600px) {
+  .showcase-slots-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 .showcase-card.is-benched {
   opacity: 0.62;

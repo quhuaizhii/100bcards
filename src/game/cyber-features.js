@@ -104,6 +104,8 @@ export function defaultCyberState() {
     },
     breakthroughs: {},
     showcaseDisabled: [],
+    showcaseSlots: [null, null, null, null, null],
+    showcaseSlotsInit: false,
     petHidden: {
       lastDay: '',
       dayKey: '',
@@ -200,6 +202,10 @@ export function normalizeCyberState(raw) {
   }
   if (Array.isArray(raw.showcaseDisabled)) {
     base.showcaseDisabled = raw.showcaseDisabled.filter((s) => typeof s === 'string').slice(0, 200);
+  }
+  if (Array.isArray(raw.showcaseSlots)) {
+    base.showcaseSlots = Array.from({ length: 5 }, (_, i) => (typeof raw.showcaseSlots[i] === 'string' ? raw.showcaseSlots[i] : null));
+    base.showcaseSlotsInit = raw.showcaseSlotsInit === true || base.showcaseSlots.some(Boolean);
   }
   if (raw.slot && typeof raw.slot === 'object') {
     const en = Number(raw.slot.energy);
@@ -440,17 +446,80 @@ export function initCyberFeatures(api) {
     }
   }
 
-  function getActiveShowcaseKeys() {
+  function ensureShowcaseSlots() {
     const cyber = ensureCyber();
-    const disabled = new Set(Array.isArray(cyber.showcaseDisabled) ? cyber.showcaseDisabled : []);
-    return getUrShatterEntries()
-      .map((e) => e.block.cardKey)
-      .filter((k) => !disabled.has(k));
+    const validEntries = getUrShatterEntries();
+    const validSet = new Set(validEntries.map((e) => e.block.cardKey));
+    if (!Array.isArray(cyber.showcaseSlots) || cyber.showcaseSlots.length !== 5) {
+      cyber.showcaseSlots = [null, null, null, null, null];
+    }
+    const seen = new Set();
+    for (let i = 0; i < 5; i++) {
+      const k = cyber.showcaseSlots[i];
+      if (!k || !validSet.has(k) || seen.has(k)) {
+        cyber.showcaseSlots[i] = null;
+      } else {
+        seen.add(k);
+      }
+    }
+    if (!cyber.showcaseSlotsInit && validEntries.length) {
+      // 首次初始化自动按已突破优先填入前 5 个槽位
+      const sorted = validEntries.slice().sort((a, b) => {
+        const ba = cyber.breakthroughs?.[a.block.cardKey] ? 1 : 0;
+        const bb = cyber.breakthroughs?.[b.block.cardKey] ? 1 : 0;
+        return bb - ba;
+      });
+      for (let i = 0; i < Math.min(5, sorted.length); i++) {
+        cyber.showcaseSlots[i] = sorted[i].block.cardKey;
+      }
+      cyber.showcaseSlotsInit = true;
+    }
+    return cyber.showcaseSlots;
+  }
+
+  function getActiveShowcaseKeys() {
+    return ensureShowcaseSlots().filter(Boolean);
   }
 
   function getShowcaseBuffs() {
     const cyber = ensureCyber();
     return aggregateShowcaseAffixes(cyber, getActiveShowcaseKeys());
+  }
+
+  function openShowcaseSlotPicker(slotIndex) {
+    const idx = Math.max(0, Math.min(4, Number(slotIndex) || 0));
+    const cyber = ensureCyber();
+    const slots = ensureShowcaseSlots();
+    const currentKey = slots[idx];
+    const entries = getUrShatterEntries();
+    const listHtml = entries.length
+      ? entries.map(({ block, person }) => {
+          const lb = cyber.breakthroughs?.[block.cardKey];
+          const inSlot = slots.indexOf(block.cardKey);
+          const title = lb?.displayName || lb?.formName || api.nameOf(person);
+          const badges = (lb?.affixIds || []).map((id) => getAffixById(id)).filter(Boolean)
+            .map((af) => `<span class="lb-mini-tag ${af.rarity}">[${api.safe(af.name)}]</span>`).join('');
+          return `<button type="button" class="furnace-pick${block.cardKey === currentKey ? ' is-picked' : ''}" data-showcase-assign-slot="${idx}" data-showcase-assign-key="${api.safe(block.cardKey)}">
+            <span style="display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;">
+              <b>💎 ${api.safe(title)}</b>
+              ${badges ? `<span style="display:flex;flex-wrap:wrap;gap:3px;">${badges}</span>` : '<small style="color:var(--arc-ink-2);font-size:10.5px;">未界限突破（暂无词条）</small>'}
+            </span>
+            <em>${inSlot >= 0 ? `槽位 #${inSlot + 1}` : '可放入'}</em>
+          </button>`;
+        }).join('')
+      : '<p style="font-size:12.5px;color:var(--arc-ink-2);">暂未拥有 UR 碎闪卡。</p>';
+
+    activeModal = 'showcase-slot';
+    dialog.classList.add('cyber-wide-dialog');
+    api.openDialog(`🏛 选择放入「殿堂生效槽位 #${idx + 1}」的 UR 碎闪`, `
+      <div class="cyber-panel">
+        <div class="cyber-status-card" style="font-size:12px;">
+          仅殿堂展柜 <b>前 5 个槽位</b> 的 UR 碎闪词条会全局生效；点击下方任意 UR 碎闪卡即可放入或替换槽位 #${idx + 1}。
+        </div>
+        <div class="milestone-forge-list">${listHtml}</div>
+        ${currentKey ? `<div class="furnace-actions"><button type="button" class="arc-btn" data-showcase-clear-slot="${idx}">清空槽位 #${idx + 1}</button></div>` : ''}
+      </div>
+    `);
   }
 
   // ===== 1. 全服欧皇弹幕 + 吸欧气分红（联机房自动切换为真实玩家狗叫嘲讽速报） =====
@@ -1640,8 +1709,7 @@ export function initCyberFeatures(api) {
     if (!cyber.bag) cyber.bag = { boxes: 0, opened: 0, urDropAt: {}, testBoxDone: true };
     if (!cyber.bag.urDropAt) cyber.bag.urDropAt = {};
     const entries = getUrShatterEntries();
-    const disabled = new Set(Array.isArray(cyber.showcaseDisabled) ? cyber.showcaseDisabled : []);
-    const activeKeys = entries.map((e) => e.block.cardKey).filter((k) => !disabled.has(k));
+    const activeKeys = ensureShowcaseSlots().filter(Boolean);
     const { totals } = aggregateShowcaseAffixes(cyber, activeKeys);
     let total = 0;
     const perCard = new Map();
@@ -1732,7 +1800,7 @@ export function initCyberFeatures(api) {
                 <strong>💎 定向铸造碎闪资格</strong>
                 <span class="bag-item-count">×${tokens}</span>
               </div>
-              <small style="display:block;margin-top:6px;color:var(--arc-ink-2);font-size:12px;line-height:1.45;">任选图鉴中任意一张卡片直接晋升 💎 碎闪（选 UR 同步铸造唯一区块链防伪编号，享每日产盒）。</small>
+              <small style="display:block;margin-top:6px;color:var(--arc-ink-2);font-size:12px;line-height:1.45;"><b>仅限 UR 卡使用</b>：任选图鉴中尚未碎闪的 UR 卡直接晋升 💎 碎闪并铸造唯一区块链防伪编号，享每日产盒。</small>
             </div>
             <div class="bag-item-actions">
               <button type="button" class="arc-btn ${tokens > 0 ? 'primary' : ''}" data-bag-open-forge>前往定向铸造 (${tokens})</button>
@@ -1865,14 +1933,47 @@ export function initCyberFeatures(api) {
     }, 3750);
   }
 
-  // ===== 7. UR 碎闪殿堂展柜（含全部生效词条面板 + 启停开关 + 界限突破直达） =====
+  // ===== 7. UR 碎闪殿堂展柜（5 个自由装配生效槽位 + 全部生效词条面板 + 界限突破直达） =====
   function renderUrShowcase(container) {
     if (!container) return;
     const cyber = ensureCyber();
-    const disabled = new Set(Array.isArray(cyber.showcaseDisabled) ? cyber.showcaseDisabled : []);
+    const slots = ensureShowcaseSlots();
     const { total, perCard, entries } = countPendingUrBoxes();
     const { activeList, totals } = getShowcaseBuffs();
     container.hidden = false;
+
+    const slotsHtml = `
+      <div class="showcase-slots-section">
+        <div class="showcase-affix-head">
+          <strong>🏛 殿堂生效槽位（${slots.filter(Boolean).length} / 5 已装配）</strong>
+          <small>仅前 5 个槽位中的 UR 碎闪词条会全局生效 · 点击槽位可自由更换卡片</small>
+        </div>
+        <div class="showcase-slots-grid">
+          ${slots.map((cardKey, idx) => {
+            if (!cardKey) {
+              return `<button type="button" class="showcase-slot-box is-empty" data-showcase-pick-slot="${idx}">
+                <span class="slot-num">槽位 #${idx + 1}</span>
+                <b>+ 选择 UR 碎闪</b>
+              </button>`;
+            }
+            const person = api.loadCollectedPerson(cardKey);
+            const lb = cyber.breakthroughs?.[cardKey];
+            const title = lb?.displayName || lb?.formName || (person ? api.nameOf(person) : cardKey);
+            const dots = (lb?.affixIds || []).map((id) => getAffixById(id)).filter(Boolean)
+              .map((af) => `<i class="slot-affix-dot ${af.rarity}" title="[${api.safe(af.name)}] ${api.safe(af.desc)}"></i>`).join('');
+            return `<div class="showcase-slot-box is-filled" data-showcase-pick-slot="${idx}" title="点击更换槽位 #${idx + 1} 的卡片">
+              <div class="slot-top-row">
+                <span class="slot-num">#${idx + 1}</span>
+                <button type="button" class="slot-remove-btn" data-showcase-clear-slot="${idx}" title="移出槽位">×</button>
+              </div>
+              <canvas width="72" height="38" data-showcase-portrait="${api.safe(cardKey)}"></canvas>
+              <strong class="slot-card-name">${api.safe(title)}</strong>
+              <div class="slot-dots">${dots || '<small>无词条</small>'}</div>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>
+    `;
 
     const summaryChips = [];
     if (totals.slotEnergyPct !== 0) summaryChips.push(`🐯 虎机充能 ${totals.slotEnergyPct > 0 ? '+' : ''}${totals.slotEnergyPct}%`);
@@ -1890,8 +1991,8 @@ export function initCyberFeatures(api) {
     const activeAffixesHtml = `
       <div class="showcase-affix-board">
         <div class="showcase-affix-head">
-          <strong>✨ 殿堂展柜全部生效词条（${activeList.length} 条生效中）</strong>
-          <small>仅放入展柜的已突破 UR 碎闪卡词条会全局生效</small>
+          <strong>✨ 殿堂前 5 槽位全部生效词条（${activeList.length} 条生效中）</strong>
+          <small>蓝 &lt; 紫 &lt; 橙 &lt; 红 递增正面 · 黑为负面诅咒</small>
         </div>
         ${summaryChips.length ? `<div class="showcase-buff-summary">${summaryChips.map((s) => `<span>${s}</span>`).join('')}</div>` : ''}
         ${activeList.length
@@ -1900,7 +2001,7 @@ export function initCyberFeatures(api) {
                 <b>[${api.safe(affix.name)}]</b>
                 <small>${api.safe(affix.desc)}</small>
               </span>`).join('')}</div>`
-          : `<div style="font-size:11.5px;color:#d6c5a7;">暂未激活词条：给 UR 碎闪使用「🌌 界限突破石」觉醒词条或双卡融合，并保持卡片在展柜中即可全局生效！</div>`}
+          : `<div style="font-size:11.5px;color:#d6c5a7;">暂未激活词条：给 UR 碎闪使用「🌌 界限突破石」觉醒词条，并放入上方 5 个生效槽位即可全局生效！</div>`}
       </div>
     `;
 
@@ -1909,7 +2010,8 @@ export function initCyberFeatures(api) {
           const info = perCard.get(block.cardKey) || { days: 0, count: 0, ratePerDay: 1, nextMs: DAY_MS };
           const dropText = info.count > 0 ? `可领 +${info.count} 盒` : `${padClock(info.nextMs / 1000)} 后产 ${info.ratePerDay} 盒`;
           const lb = cyber.breakthroughs?.[block.cardKey];
-          const isPlaced = !disabled.has(block.cardKey);
+          const slotIdx = slots.indexOf(block.cardKey);
+          const isPlaced = slotIdx >= 0;
           const affixBadges = (lb?.affixIds || []).map((id) => getAffixById(id)).filter(Boolean)
             .map((af) => `<span class="lb-mini-tag ${af.rarity}">[${api.safe(af.name)}]</span>`).join('');
           return `<div class="showcase-card${isPlaced ? ' is-placed' : ' is-benched'}">
@@ -1923,7 +2025,7 @@ export function initCyberFeatures(api) {
             </div>
             ${affixBadges ? `<div class="showcase-card-affixes">${affixBadges}</div>` : ''}
             <div class="showcase-card-actions">
-              <button type="button" class="showcase-btn${isPlaced ? ' active' : ''}" data-showcase-toggle-card="${api.safe(block.cardKey)}">${isPlaced ? '✅ 展柜生效中' : '⬜ 放入展柜'}</button>
+              <button type="button" class="showcase-btn${isPlaced ? ' active' : ''}" data-showcase-toggle-card="${api.safe(block.cardKey)}">${isPlaced ? `✅ 槽位 #${slotIdx + 1}` : '⬜ 放入空槽'}</button>
               <button type="button" class="showcase-btn" data-showcase-open-lb="${api.safe(block.cardKey)}">🌌 突破</button>
               <button type="button" class="showcase-btn" data-chain-inspect="${block.index}">证书</button>
               <button type="button" class="showcase-btn" data-showcase-export="${block.index}">导出图</button>
@@ -1931,19 +2033,20 @@ export function initCyberFeatures(api) {
           </div>`;
         }).join('')}</div>`
       : `<div style="margin-top:12px;padding:18px;border-radius:12px;background:rgba(255,250,240,0.06);border:1px dashed rgba(242,201,107,0.4);text-align:center;font-size:12.5px;color:#e6d8be;">
-          暂未收录带链上防伪编号的 UR 碎闪镇馆真品。<br>可在背包中使用「💎 定向铸造碎闪资格」或通过高阶特效包/炼丹炉铸造你的第一张 UR 碎闪卡！
+          暂未收录带链上防伪编号的 UR 碎闪镇馆真品。<br>可在背包中使用「💎 定向铸造碎闪资格」将 UR 卡铸造为 UR 碎闪，或通过高阶特效包/炼丹炉获取！
         </div>`;
 
     container.innerHTML = `
       <div class="showcase-head">
         <div>
           <strong>👑 UR 碎闪殿堂展柜（${entries.length} 张镇馆真品）</strong>
-          <small>每张 UR 碎闪每 24 小时产道具盒子 · 放入展柜激活全部界限突破词条</small>
+          <small>每张 UR 碎闪每 24 小时产道具盒子 · 仅前 5 个生效槽位激活词条</small>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           ${total > 0 ? `<button type="button" class="arc-btn seal" data-showcase-claim-all>收取日产盒子 +${total}</button>` : ''}
         </div>
       </div>
+      ${slotsHtml}
       ${activeAffixesHtml}
       ${bodyHtml}
     `;
@@ -2206,6 +2309,36 @@ export function initCyberFeatures(api) {
       return;
     }
 
+    const assignBtn = event.target.closest('[data-showcase-assign-slot]');
+    if (assignBtn) {
+      const slotIdx = Math.max(0, Math.min(4, Number(assignBtn.dataset.showcaseAssignSlot) || 0));
+      const key = assignBtn.dataset.showcaseAssignKey;
+      const cyber = ensureCyber();
+      const slots = ensureShowcaseSlots();
+      const prevIdx = slots.indexOf(key);
+      if (prevIdx >= 0 && prevIdx !== slotIdx) slots[prevIdx] = null;
+      slots[slotIdx] = key;
+      cyber.showcaseSlotsInit = true;
+      api.storeSave();
+      api.sfx('claim');
+      dialog.close();
+      renderUrShowcase(document.getElementById('binderShowcaseBar'));
+      showToast(`🏛 已装配至殿堂生效槽位 #${slotIdx + 1}！`, 'foil');
+      return;
+    }
+    const clearSlotBtn = event.target.closest('[data-showcase-clear-slot]');
+    if (clearSlotBtn) {
+      const slotIdx = Math.max(0, Math.min(4, Number(clearSlotBtn.dataset.showcaseClearSlot) || 0));
+      const cyber = ensureCyber();
+      const slots = ensureShowcaseSlots();
+      slots[slotIdx] = null;
+      cyber.showcaseSlotsInit = true;
+      api.storeSave();
+      api.sfx('tick');
+      if (activeModal === 'showcase-slot' && dialog.open) dialog.close();
+      renderUrShowcase(document.getElementById('binderShowcaseBar'));
+      return;
+    }
     const forgeTarget = event.target.closest('[data-milestone-forge-key]');
     if (forgeTarget) {
       executeMilestoneForge(forgeTarget.dataset.milestoneForgeKey);
@@ -2307,8 +2440,8 @@ export function initCyberFeatures(api) {
     const candidates = save.keys
       .filter((k) => cyber.foils[k] !== 'shatter')
       .map((k) => ({ key: k, person: api.loadCollectedPerson(k) }))
-      .filter((x) => x.person)
-      .sort((a, b) => b.person.tier - a.person.tier || b.person.score - a.person.score);
+      .filter((x) => x.person && x.person.tier === 4)
+      .sort((a, b) => b.person.score - a.person.score);
 
     const progressRows = status.map((m) => {
       const done = m.total > 0 && m.owned >= m.total;
@@ -2319,18 +2452,18 @@ export function initCyberFeatures(api) {
       ? `<div class="milestone-forge-list">${candidates.slice(0, 60).map((c) => `
           <button type="button" class="furnace-pick" data-milestone-forge-key="${api.safe(c.key)}">
             <span>${api.safe(api.nameOf(c.person))}</span>
-            <em>${TIER_NAMES[c.person.tier]}</em>
+            <em>UR · ${c.person.score}</em>
           </button>`).join('')}</div>`
-      : `<p style="font-size:12.5px;color:var(--arc-ink-2);margin:4px 0;">${tokens > 0 ? '所有已收录卡片均已是碎闪卡！' : '集齐任意一整组历史时代或稀有度历史人物 100%，即可解锁 1 次定向铸造碎闪资格（选 UR 可直接上链获得唯一防伪编号）。'}</p>`;
+      : `<p style="font-size:12.5px;color:var(--arc-ink-2);margin:4px 0;">${tokens > 0 ? '当前没有未碎闪的 UR 卡可供铸造（定向铸造碎闪资格仅限 UR 卡使用）！' : '集齐任意一整组历史时代或稀有度历史人物 100%，即可解锁 1 次定向铸造碎闪资格（仅限 UR 卡使用，铸造后颁发唯一链上防伪编号）。'}</p>`;
 
     const html = `
       <div class="cyber-panel" data-cyber-panel="milestone">
         <div class="cyber-id-bar">
-          <span>可用定向铸造碎闪资格</span>
+          <span>可用定向铸造碎闪资格（仅限 UR 卡）</span>
           <b>${tokens} 次</b>
         </div>
         <div class="arena-bonds-row">${progressRows}</div>
-        <div style="font-size:12.5px;color:var(--arc-ink-2);">${tokens > 0 ? '点击下方任意一张卡片，立即将其定向铸造为 💎 碎闪卡（UR 同步颁发链上防伪编号）：' : '全收集进度一览：'}</div>
+        <div style="font-size:12.5px;color:var(--arc-ink-2);">${tokens > 0 ? '点击下方任意一张 <b>UR 卡</b>，立即将其定向铸造为 💎 碎闪卡并颁发链上防伪编号：' : '全收集进度一览：'}</div>
         ${cardsHtml}
       </div>
     `;
@@ -2344,7 +2477,10 @@ export function initCyberFeatures(api) {
     if (!cyber.milestones || cyber.milestones.tokens <= 0) return;
     if (cyber.foils[key] === 'shatter') return;
     const person = api.loadCollectedPerson(key);
-    if (!person) return;
+    if (!person || person.tier !== 4) {
+      showToast('定向铸造碎闪资格仅限 UR 卡使用！');
+      return;
+    }
 
     cyber.milestones.tokens -= 1;
     const blk = mintShatterForCard(person, key);
@@ -3957,15 +4093,47 @@ export function initCyberFeatures(api) {
       renderUrShowcase(document.getElementById('binderShowcaseBar'));
       return;
     }
+    const clearSlotOnDoc = event.target.closest('[data-showcase-clear-slot]');
+    if (clearSlotOnDoc && !clearSlotOnDoc.closest('#dialogBody')) {
+      event.stopPropagation();
+      const slotIdx = Math.max(0, Math.min(4, Number(clearSlotOnDoc.dataset.showcaseClearSlot) || 0));
+      const cyber = ensureCyber();
+      const slots = ensureShowcaseSlots();
+      slots[slotIdx] = null;
+      cyber.showcaseSlotsInit = true;
+      api.storeSave();
+      api.sfx('tick');
+      renderUrShowcase(document.getElementById('binderShowcaseBar'));
+      return;
+    }
+    const pickSlotBtn = event.target.closest('[data-showcase-pick-slot]');
+    if (pickSlotBtn) {
+      event.stopPropagation();
+      api.sfx('nav');
+      openShowcaseSlotPicker(Number(pickSlotBtn.dataset.showcasePickSlot) || 0);
+      return;
+    }
     const toggleCardBtn = event.target.closest('[data-showcase-toggle-card]');
     if (toggleCardBtn) {
       event.stopPropagation();
       const key = toggleCardBtn.dataset.showcaseToggleCard;
       const cyber = ensureCyber();
-      if (!Array.isArray(cyber.showcaseDisabled)) cyber.showcaseDisabled = [];
-      const idx = cyber.showcaseDisabled.indexOf(key);
-      if (idx >= 0) cyber.showcaseDisabled.splice(idx, 1);
-      else cyber.showcaseDisabled.push(key);
+      const slots = ensureShowcaseSlots();
+      const existIdx = slots.indexOf(key);
+      if (existIdx >= 0) {
+        slots[existIdx] = null;
+        showToast(`已从殿堂生效槽位 #${existIdx + 1} 移出`);
+      } else {
+        const emptyIdx = slots.indexOf(null);
+        if (emptyIdx >= 0) {
+          slots[emptyIdx] = key;
+          showToast(`🏛 已放入殿堂生效槽位 #${emptyIdx + 1}！`, 'foil');
+        } else {
+          showToast('前 5 个生效槽位已满！请先点击上方任意槽位进行替换。');
+          return;
+        }
+      }
+      cyber.showcaseSlotsInit = true;
       api.storeSave();
       api.sfx('tick');
       renderUrShowcase(document.getElementById('binderShowcaseBar'));
