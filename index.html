@@ -29,9 +29,27 @@
 </header>
 <aside class="cyber-ticker" id="cyberTicker" aria-label="全服欧皇速报" hidden></aside>
 <aside class="race-hud" id="raceBoardHud" aria-label="实时竞技排行榜" hidden></aside>
+<nav class="top-right-dock" id="topRightDock" aria-label="快捷入口">
+  <button type="button" class="entry top-dock-pill" id="cyberSwitchButton" aria-pressed="false" title="功能开关"><span class="entry-icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h12M4 14h12"/><circle cx="7.5" cy="6" r="2.2" fill="var(--arc-card,#fbf7ee)"/><circle cx="12.5" cy="14" r="2.2" fill="var(--arc-card,#fbf7ee)"/></svg><i class="cyber-entry-dot" aria-hidden="true"></i></span><span>开关</span></button>
+  <button type="button" class="entry top-dock-pill" id="trophyButton" title="奖杯成就"><span class="entry-icon" data-entry="trophy"></span><span>奖杯</span></button>
+</nav>
 <main>
   <section id="homeView" aria-labelledby="gameTitle">
     <button type="button" class="cyber-slot-pill" id="cyberSlotPill" title="点击打开时空🐯机（拉杆三轴抽奖 & 能量梭哈猜大小）">
+      <span class="mini-tiger-stage" aria-hidden="true">
+        <span class="mini-tiger-spark s1">✦</span>
+        <span class="mini-tiger-spark s2">✨</span>
+        <span class="mini-tiger-cabinet">
+          <img src="assets/images/tiger-slot-cabinet.png" alt="">
+          <span class="mini-tiger-screen">
+            <span class="mini-tiger-reel r1">7</span>
+            <span class="mini-tiger-reel r2">7</span>
+            <span class="mini-tiger-reel r3">7</span>
+          </span>
+        </span>
+        <span class="mini-tiger-lever"><i></i><u></u></span>
+        <span class="mini-tiger-paw">🐾</span>
+      </span>
       <span class="csp-top"><b>🐯 时空🐯机</b><em id="cyberSlotPct">0%</em></span>
       <span class="csp-bar"><i id="cyberSlotFill" style="width:0%"></i></span>
       <span class="csp-fever" id="cyberSlotFever" hidden>🔥 狂热 05:00</span>
@@ -132,13 +150,11 @@
     <nav class="home-entries" aria-label="入口">
       <button type="button" class="entry selected" id="homeButton" aria-current="page"><span class="entry-icon" data-entry="home"></span><span>主页</span></button>
       <button type="button" class="entry" id="binderButton"><span class="entry-icon" data-entry="binder"></span><span>图鉴</span></button>
-      <button type="button" class="entry" id="trophyButton"><span class="entry-icon" data-entry="trophy"></span><span>奖杯</span></button>
       <button type="button" class="entry" id="marketButton"><span class="entry-icon" data-entry="market"></span><span>市场</span></button>
       <button type="button" class="entry" id="furnaceButton"><span class="entry-icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.2c1.8 2 2.4 3.5 1.8 5.2 1-.6 1.8-1.4 2.1-2.5 1.5 1.5 2.1 3.3 2.1 5.1a6 6 0 1 1-12 0c0-2.6 1.5-5.1 4-6.9.2 1.2.8 2 1.5 2.4.4-1.2.4-2.2.5-3.3Z"/><path d="M7.8 14.5c.6.8 1.4 1.2 2.2 1.2 1.4 0 2.4-1 2.4-2.4"/></svg></span><span>炼丹</span></button>
       <button type="button" class="entry" id="arenaButton"><span class="entry-icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 15.5 14.8 5.2M12.2 4.5h3.3v3.3M5.5 11.5l3 3M15.5 15.5 5.2 5.2M7.8 4.5H4.5v3.3M14.5 11.5l-3 3"/></svg><i class="cyber-entry-badge" id="arenaBadge" hidden></i></span><span>斗兽</span></button>
       <button type="button" class="entry" id="bagButton"><span class="entry-icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7.5h10a1.5 1.5 0 0 1 1.5 1.5v6.5A2 2 0 0 1 14.5 17.5h-9A2 2 0 0 1 3.5 15.5V9A1.5 1.5 0 0 1 5 7.5Z"/><path d="M7.2 7.5V5.8a2.8 2.8 0 0 1 5.6 0v1.7"/><path d="M3.5 11h13M10 11v2"/></svg><i class="cyber-entry-badge" id="bagBadge" hidden></i></span><span>背包</span></button>
       <button type="button" class="entry" id="raceButton"><span class="entry-icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h8v4a4 4 0 0 1-8 0V4Z"/><path d="M6 5.5H4a1.5 1.5 0 0 0 0 3h2M14 5.5h2a1.5 1.5 0 0 1 0 3h-2"/><path d="M10 12v3.5M7 16.5h6"/></svg></span><span>竞技</span></button>
-      <button type="button" class="entry" id="cyberSwitchButton" aria-pressed="false"><span class="entry-icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h12M4 14h12"/><circle cx="7.5" cy="6" r="2.2" fill="var(--arc-card,#fbf7ee)"/><circle cx="12.5" cy="14" r="2.2" fill="var(--arc-card,#fbf7ee)"/></svg><i class="cyber-entry-dot" aria-hidden="true"></i></span><span>开关</span></button>
     </nav>
     <div class="home-foot"><div class="foot-left"><button type="button" class="lang-button" id="langButton" aria-label="语言"></button></div><p class="counter" id="homeCount"></p><div class="foot-right"><button type="button" class="archive-dock-button" id="archiveButton" aria-label="存档管理" aria-haspopup="dialog" aria-controls="dialog" hidden><span data-icon="archive" aria-hidden="true"></span><span>存档</span></button><button type="button" class="lang-button gift-button" id="giftButton" aria-label="礼物"><span class="gift-color-icon" data-entry="gift"></span><span>礼物</span></button></div></div>
   </footer>

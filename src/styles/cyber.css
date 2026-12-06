@@ -2521,47 +2521,251 @@ dialog.cyber-wide-dialog {
   position: relative;
 }
 
-.cyber-slot-pill {
-  position: absolute;
-  top: 10px;
-  right: 12px;
-  z-index: 30;
-  min-width: 118px;
-  padding: 6px 10px;
-  border-radius: 13px;
+/* 右上角快捷悬浮栏（开关 + 奖杯） */
+.top-right-dock {
+  position: fixed;
+  top: 14px;
+  right: 18px;
+  z-index: 44;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.top-right-dock .top-dock-pill {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 82px;
+  height: 38px;
+  padding: 0 12px 0 8px;
+  border-radius: 999px;
   border: 1px solid var(--arc-gold-soft, #dcbd84);
   background: rgba(251, 247, 238, 0.96);
   color: var(--arc-ink, #221b25);
-  box-shadow: 0 6px 16px -10px rgba(42, 28, 16, 0.35);
+  box-shadow: 0 6px 16px -10px rgba(48, 30, 12, 0.35);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.18s ease, background 0.18s ease;
+}
+
+.top-right-dock .top-dock-pill:hover {
+  transform: translateY(-1px);
+  border-color: var(--arc-gold, #96672c);
+  background: #fff9ec;
+}
+
+.top-right-dock .top-dock-pill.selected {
+  border-color: var(--arc-gold, #96672c);
+  background: linear-gradient(180deg, #fff6df, #f5e0b4);
+  color: #5b370b;
+}
+
+.top-right-dock .top-dock-pill .entry-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+
+.top-right-dock .top-dock-pill .entry-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* 左侧迷你招财摇手时空🐯机入口 */
+.cyber-slot-pill {
+  position: absolute;
+  top: 2px;
+  left: max(12px, calc(50% - 332px));
+  z-index: 30;
+  width: 102px;
+  padding: 5px 8px 6px;
+  border-radius: 15px;
+  border: 1px solid var(--arc-gold-soft, #dcbd84);
+  background: linear-gradient(180deg, rgba(255, 252, 244, 0.96), rgba(249, 239, 218, 0.96));
+  color: var(--arc-ink, #221b25);
+  box-shadow: 0 8px 18px -10px rgba(72, 42, 12, 0.38);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  gap: 3px;
   cursor: pointer;
-  transition: transform 0.14s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: transform 0.16s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .cyber-slot-pill:hover {
-  transform: translateY(-1px);
+  transform: translateY(-2px) scale(1.03);
   border-color: var(--arc-gold, #96672c);
+  box-shadow: 0 10px 22px -8px rgba(176, 114, 24, 0.45);
 }
 
 .cyber-slot-pill.ready {
-  border-color: var(--arc-seal, #8c2f26);
-  box-shadow: 0 0 14px rgba(214, 145, 32, 0.45);
+  border-color: #c97f1d;
+  box-shadow: 0 0 16px rgba(232, 162, 34, 0.52);
+  animation: miniTigerLureGlow 1.9s ease-in-out infinite alternate;
 }
 
 .cyber-slot-pill.fever {
   border-color: #d95b26;
-  background: linear-gradient(135deg, #fff6df, #fce4c4);
-  box-shadow: 0 0 16px rgba(240, 128, 36, 0.55);
+  background: linear-gradient(155deg, #fff7df, #fde2be);
+  box-shadow: 0 0 18px rgba(240, 128, 36, 0.62);
+}
+
+.mini-tiger-stage {
+  position: relative;
+  width: 72px;
+  height: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.mini-tiger-cabinet {
+  position: relative;
+  width: 44px;
+  height: 60px;
+  display: block;
+  transform-origin: 50% 90%;
+  animation: miniTigerSway 2.4s ease-in-out infinite;
+}
+
+.mini-tiger-cabinet img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 3px 5px rgba(72, 38, 10, 0.28));
+}
+
+.mini-tiger-screen {
+  position: absolute;
+  left: 15%;
+  top: 30%;
+  width: 70%;
+  height: 26%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: center;
+  justify-items: center;
+  border-radius: 2px;
+  background: #1b1109;
+  overflow: hidden;
+}
+
+.mini-tiger-reel {
+  font-size: 9px;
+  font-weight: 900;
+  color: #ffe066;
+  text-shadow: 0 0 4px rgba(255, 198, 42, 0.95);
+  animation: miniReelLure 1.4s ease-in-out infinite;
+}
+
+.mini-tiger-reel.r2 { animation-delay: 0.22s; }
+.mini-tiger-reel.r3 { animation-delay: 0.44s; }
+
+/* 迷你红球摇杆：持续像招财猫一样上下勾动 */
+.mini-tiger-lever {
+  position: absolute;
+  right: 9px;
+  top: 23px;
+  width: 8px;
+  height: 24px;
+  transform-origin: 2px 18px;
+  animation: miniLeverBeckon 1.05s ease-in-out infinite;
+}
+
+.mini-tiger-lever i {
+  position: absolute;
+  left: 3px;
+  top: 4px;
+  width: 2.5px;
+  height: 16px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #fff0ba, #b87e28);
+}
+
+.mini-tiger-lever u {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  text-decoration: none;
+  background: radial-gradient(circle at 35% 30%, #ff9b8e, #d92d20 65%, #7e110a);
+  box-shadow: 0 1px 3px rgba(126, 17, 10, 0.5);
+}
+
+/* 招财虎爪：在摇杆旁高频招手，充满诱惑感 */
+.mini-tiger-paw {
+  position: absolute;
+  right: -3px;
+  top: 12px;
+  font-size: 14px;
+  line-height: 1;
+  transform-origin: 20% 85%;
+  filter: drop-shadow(0 2px 3px rgba(84, 42, 10, 0.25));
+  animation: luckyPawBeckon 0.85s ease-in-out infinite;
+}
+
+.mini-tiger-spark {
+  position: absolute;
+  font-size: 10px;
+  color: #e69d1e;
+  animation: miniSparkTwinkle 1.6s ease-in-out infinite;
+}
+
+.mini-tiger-spark.s1 { left: 2px; top: 4px; }
+.mini-tiger-spark.s2 { right: 2px; top: 0px; animation-delay: 0.75s; font-size: 9px; }
+
+@keyframes luckyPawBeckon {
+  0%, 100% { transform: rotate(-16deg) translateY(0px); }
+  45% { transform: rotate(22deg) translateY(3px) scale(1.08); }
+}
+
+@keyframes miniLeverBeckon {
+  0%, 100% { transform: rotate(-8deg); }
+  45% { transform: rotate(34deg); }
+}
+
+@keyframes miniTigerSway {
+  0%, 100% { transform: rotate(-1.6deg); }
+  50% { transform: rotate(1.8deg); }
+}
+
+@keyframes miniReelLure {
+  0%, 100% { transform: translateY(0); opacity: 0.95; color: #ffe066; }
+  50% { transform: translateY(-2px); opacity: 1; color: #fff6c2; }
+}
+
+@keyframes miniSparkTwinkle {
+  0%, 100% { opacity: 0.25; transform: scale(0.75); }
+  50% { opacity: 1; transform: scale(1.18); }
+}
+
+@keyframes miniTigerLureGlow {
+  from { box-shadow: 0 0 10px rgba(232, 162, 34, 0.35); }
+  to { box-shadow: 0 0 20px rgba(242, 146, 26, 0.72); }
 }
 
 .cyber-slot-pill .csp-top {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  font-size: 11px;
+  gap: 4px;
+  font-size: 10.5px;
+}
+
+.cyber-slot-pill .csp-top b {
+  white-space: nowrap;
 }
 
 .cyber-slot-pill .csp-top em {
@@ -2572,8 +2776,9 @@ dialog.cyber-wide-dialog {
 }
 
 .cyber-slot-pill .csp-bar {
+  width: 100%;
   display: block;
-  height: 5px;
+  height: 4px;
   border-radius: 999px;
   background: var(--arc-paper-2, #efe6d2);
   overflow: hidden;
@@ -2587,7 +2792,7 @@ dialog.cyber-wide-dialog {
 }
 
 .cyber-slot-pill .csp-fever {
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 800;
   color: #b83222;
   text-align: center;
@@ -2720,20 +2925,55 @@ dialog.cyber-wide-dialog {
 }
 
 @media (max-width: 560px) {
-  /* 0. 手机端角落时空挂机仪紧凑化 */
-  .cyber-slot-pill {
+  /* 0. 手机端：右上角开关/奖杯收拢横排，左侧迷你招财🐯机更小巧不挡大字 */
+  .top-right-dock {
     top: 8px;
-    right: 8px;
-    min-width: 92px;
-    padding: 4px 7px;
+    right: 48px;
+    flex-direction: row;
+    gap: 5px;
+  }
+  .top-right-dock .top-dock-pill {
+    min-width: 0;
+    height: 30px;
+    padding: 0 8px 0 6px;
+    font-size: 11px;
+    gap: 3px;
+  }
+  .top-right-dock .top-dock-pill .entry-icon {
+    width: 18px;
+    height: 18px;
+  }
+  .cyber-slot-pill {
+    top: 4px;
+    left: 6px;
+    width: 78px;
+    padding: 4px 5px;
+    border-radius: 12px;
+  }
+  .mini-tiger-stage {
+    width: 56px;
+    height: 46px;
+  }
+  .mini-tiger-cabinet {
+    width: 34px;
+    height: 46px;
+  }
+  .mini-tiger-paw {
+    font-size: 11px;
+    right: -2px;
+    top: 8px;
+  }
+  .mini-tiger-lever {
+    right: 6px;
+    top: 17px;
   }
   .cyber-slot-pill .csp-top {
-    font-size: 10px;
+    font-size: 9px;
   }
   .lb-choice-grid {
     grid-template-columns: 1fr;
   }
-  /* 1. 底栏 8 项主入口在手机竖屏保持一字排开不折行 */
+  /* 1. 底栏 7 项主入口在手机竖屏保持一字排开不折行 */
   #sharedDock,
   .shared-dock {
     max-width: 100% !important;
@@ -2742,7 +2982,7 @@ dialog.cyber-wide-dialog {
   }
   .shared-dock .home-entries,
   .home-entries {
-    grid-template-columns: repeat(8, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
     gap: 1px !important;
   }
   .shared-dock .entry,
