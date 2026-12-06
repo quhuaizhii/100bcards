@@ -4549,12 +4549,14 @@ function renderPerson(p,source,animate=false,cue=null){
   const origin=birthplaceMarkup(p)+(p.era?` · <span>${safe(p.era)}</span>`:'');
   const role=p.role?' · '+safe(p.role):'';
   const grade=RARITIES[p.tier].key;
-  const cyberFoil=save.cyber?.foils?.[personKey(p)]||null;
+  const pKey=personKey(p);
+  const cyberFoil=save.cyber?.foils?.[pKey]||null;
+  const cyberBlock=cyberFoil==='shatter'?(save.cyber?.chain?.find(b=>b.cardKey===pKey)||null):null;
   if(animate&&p.tier>=3&&typeof cyberController!=='undefined')cyberController?.announceLuckyPull?.(p,'抽中');
   cardStage.className='card-stage '+grade+(reveal?'':' lit')+(quick?' batch-rarity':'');
   card.className=`card rarity-frame ${grade}${foilClassName(cyberFoil)}${reveal?' hold':''}${quick?' batch-flip':''}`;
   renderCardStack(source==='home'&&revealTotal>1?revealTotal:0,reveal);
-  domI18n.html(card,`<div class="card-body">${[1,2,3].map(z=>`<i class="edge" style="--z:-${z}px"></i>`).join('')}${reveal&&p.tier?'<div class="card-back" aria-hidden="true"></div>':''}<div class="card-inner">${reveal&&p.tier===4?'<div class="foil-skin" aria-hidden="true"><i></i></div>':''}${p.tier===3?`<div class="twinkles" aria-hidden="true">${'<i></i>'.repeat(11)}</div>`:''}${p.tier===4?`<div class="ur-motes" aria-hidden="true">${UR_MOTES}</div>`:''}<div class="portrait"><canvas width="672" height="352" aria-hidden="true"></canvas><div class="portrait-meta">${serial(p)}${foilBadgeMarkup(cyberFoil)}</div></div>
+  domI18n.html(card,`<div class="card-body">${[1,2,3].map(z=>`<i class="edge" style="--z:-${z}px"></i>`).join('')}${reveal&&p.tier?'<div class="card-back" aria-hidden="true"></div>':''}<div class="card-inner">${reveal&&p.tier===4?'<div class="foil-skin" aria-hidden="true"><i></i></div>':''}${p.tier===3?`<div class="twinkles" aria-hidden="true">${'<i></i>'.repeat(11)}</div>`:''}${p.tier===4?`<div class="ur-motes" aria-hidden="true">${UR_MOTES}</div>`:''}<div class="portrait"><canvas width="672" height="352" aria-hidden="true"></canvas><div class="portrait-meta">${serial(p)}${foilBadgeMarkup(cyberFoil,cyberBlock)}</div></div>
     <div class="record"><div class="record-content"><div class="name-row"><span class="rarity name-grade ${grade}">${grade}</span><h2 id="personName" tabindex="-1">${safe(nameOf(p))}</h2><span class="card-score" aria-label="${p.score} 分">${p.score}</span></div><p class="origin"><span>${birthLabel(p)}出生</span> · ${origin}<br>${calendar(p.year)} · ${p.female?'女':'男'}${role}</p>
     <dl class="life"><div><dt>抽到时</dt><dd>${formatAge(p.age)}</dd></div><div><dt>还能活</dt><dd>${lifeKnown?ageApprox+formatRemaining(p.remaining):'—'}</dd></div><div class="life-span ${lifeTier?'rare-life '+lifeRarity:''}"><dt><button type="button" class="life-rank-trigger" data-life-rank aria-label="一生寿命，查看寿命排名">一生寿命${badge(lifeTier)}</button></dt><dd>${lifeKnown?ageApprox+formatAge(p.life):'未详'}</dd></div></dl>
     ${lifeKnown?`<div class="life-line ${lifeTier?lifeRarity:''}" role="progressbar" aria-label="已度过的寿命" aria-valuenow="${Math.round(100*p.age/p.life)}"><i style="width:${(100*p.age/p.life).toFixed(2)}%"></i></div>`: ''}
@@ -4787,6 +4789,9 @@ function collectCard(who,queue){
   binderIndex.invalidate(personKey(who));
   const key=personKey(who);
   if(!save.keys.includes(key))save.keys.push(key);
+  if(save.pending?.pack?.startsWith('shatter:')&&save.cyber?.foils?.[key]!=='shatter'&&typeof cyberController!=='undefined'){
+    cyberController?.mintShatterForCard?.(who,key);
+  }
   save.wishHistory=rememberWish(save.wishHistory,who.wishId);
   if(who.wishId&&who.wishId!==loadPerson(key).wishId)save.cardWishes[key]=who.wishId;
   else delete save.cardWishes[key];
@@ -5336,11 +5341,12 @@ function renderBinder(){
   domI18n.html(list,people.map((p,i)=>{
     const key=personKey(p),active=favored.has(key);
     const foil=save.cyber?.foils?.[key]||null;
+    const block=foil==='shatter'?(save.cyber?.chain?.find(b=>b.cardKey===key)||null):null;
     const label=active?'取消收藏':'收藏档案';
     return `<article class="binder-card rarity-frame ${RARITIES[p.tier].key}${foilClassName(foil)}" style="--i:${Math.min(i,12)}">
       <button type="button" class="binder-open" data-person="${key}">
         <span class="thumb"><canvas width="336" height="176" aria-hidden="true"></canvas></span>
-        <span class="binder-meta"><strong>${safe(nameOf(p))}${foilBadgeMarkup(foil)}</strong><small>${birthplaceMarkup(p)} · <span>${Math.floor(p.age/12)||p.age}${p.age>=12?'岁':'个月'}</span></small></span>
+        <span class="binder-meta"><strong>${safe(nameOf(p))}${foilBadgeMarkup(foil,block)}</strong><small>${birthplaceMarkup(p)} · <span>${Math.floor(p.age/12)||p.age}${p.age>=12?'岁':'个月'}</span></small></span>
       </button>
       <div class="portrait-meta binder-portrait-meta">${serial(p)}${cardGrade(p,key)}</div>
       <button type="button" class="binder-favorite favorite" data-favorite="${key}" aria-pressed="${active}" aria-label="${label}" title="${label}">${icon('heart')}</button>
@@ -7028,7 +7034,7 @@ fitTitle();
 fitDock();
 
 // 初始化赛博扩展（功能开关面板、市场倒计时自动领包、欧皇弹幕、赛博炼丹炉、3v3 斗兽场）
-const RANDOM_REWARD_POOL = Object.keys(PACK_KINDS).filter((k) => k !== 'past' && k !== 'namesake' && k !== 'gold');
+const RANDOM_REWARD_POOL = Object.keys(PACK_KINDS).filter((k) => k !== 'past' && k !== 'namesake' && k !== 'gold' && k !== 'shatter');
 const cyberController = initCyberFeatures({
   getSave: () => save,
   storeSave,
@@ -7044,6 +7050,23 @@ const cyberController = initCyberFeatures({
     const now = Date.now(), m = marketState(now);
     const shelfEnd = (shelfSlot(now) + 1) * SHELF_INTERVAL;
     return { shelfLeftMs: Math.max(0, shelfEnd - now), baseLeftMs: Math.max(0, baseLeft(m)) };
+  },
+  grantSpecificPack: (packKey, count = 1) => {
+    save.packs[packKey] = (save.packs[packKey] ?? 0) + count;
+    storeSave();
+    renderTray();
+    syncCurrentPack();
+  },
+  revealNewCard: (person) => {
+    if (!person) return;
+    renderPerson(person, 'home', true);
+  },
+  playPackRewardFx: (tier = 2, anchorEl = null) => {
+    sfx('claim');
+    const rect = anchorEl?.getBoundingClientRect?.();
+    const cx = rect && rect.width ? rect.x + rect.width / 2 : window.innerWidth / 2;
+    const cy = rect && rect.height ? rect.y + rect.height / 2 : window.innerHeight * 0.45;
+    floatDots(cx, cy, Math.max(0, Math.min(4, tier | 0)), 32, 80);
   },
   grantRandomPacks: (count = 1) => {
     const names = [];

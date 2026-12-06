@@ -417,29 +417,132 @@
   left: 50%;
   top: 53%;
   transform: translate(-50%, -50%);
-  width: 136px;
-  height: 136px;
+  width: 148px;
+  height: 148px;
   display: flex;
   align-items: center;
   justify-content: center;
   pointer-events: none;
 }
 
-.furnace-center img {
-  width: 138px;
-  height: 138px;
+.furnace-flame-wrap {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  transform: translate(-50%, -50%);
+  width: 184px;
+  height: 184px;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.78;
+  transition: transform 0.3s ease, filter 0.35s ease, opacity 0.3s ease;
+}
+
+.furnace-flame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform-origin: 50% 82%;
+  animation: flameDance 1.6s ease-in-out infinite alternate;
+}
+
+.furnace-flame.layer2 {
+  opacity: 0;
+  transform: scale(1.12) scaleX(-1);
+  animation: flameDanceAlt 1.2s ease-in-out infinite alternate;
+}
+
+/* 5 种稀有度火焰，由低到高越来越炫酷 */
+/* N: 青灰凡火 */
+.furnace-altar.flame-tier-0 .furnace-flame-wrap {
+  opacity: 0.52;
+  transform: translate(-50%, -48%) scale(0.84);
+  filter: hue-rotate(155deg) saturate(0.45) brightness(0.95);
+}
+
+/* R: 靛蓝灵火 */
+.furnace-altar.flame-tier-1 .furnace-flame-wrap {
+  opacity: 0.78;
+  transform: translate(-50%, -50%) scale(0.95);
+  filter: hue-rotate(188deg) saturate(1.65) brightness(1.04) drop-shadow(0 0 10px rgba(64, 152, 255, 0.55));
+}
+
+/* SR: 绛紫幽冥火 */
+.furnace-altar.flame-tier-2 .furnace-flame-wrap {
+  opacity: 0.88;
+  transform: translate(-50%, -52%) scale(1.04);
+  filter: hue-rotate(256deg) saturate(1.9) brightness(1.08) drop-shadow(0 0 14px rgba(176, 86, 255, 0.65));
+}
+.furnace-altar.flame-tier-2 .furnace-flame.layer2 { opacity: 0.35; }
+
+/* SSR: 鎏金真火 */
+.furnace-altar.flame-tier-3 .furnace-flame-wrap {
+  opacity: 0.96;
+  transform: translate(-50%, -54%) scale(1.13);
+  filter: hue-rotate(10deg) saturate(1.55) brightness(1.16) drop-shadow(0 0 18px rgba(246, 178, 52, 0.82));
+}
+.furnace-altar.flame-tier-3 .furnace-flame.layer2 { opacity: 0.55; }
+
+/* UR: 七彩劫火 / 神火 */
+.furnace-altar.flame-tier-4 .furnace-flame-wrap {
+  opacity: 1;
+  transform: translate(-50%, -56%) scale(1.22);
+  animation: urFlamePrism 2.6s linear infinite;
+}
+.furnace-altar.flame-tier-4 .furnace-flame.layer2 { opacity: 0.78; }
+
+.furnace-flame-label {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  transform: translateX(-50%);
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(251, 247, 238, 0.9);
+  border: 1px solid var(--arc-line, #d8cdb4);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--arc-gold, #96672c);
+  white-space: nowrap;
+  z-index: 4;
+}
+
+@keyframes flameDance {
+  0% { transform: scaleY(0.95) scaleX(1.02) translateY(2px); }
+  100% { transform: scaleY(1.06) scaleX(0.96) translateY(-4px); }
+}
+
+@keyframes flameDanceAlt {
+  0% { transform: scale(1.1, 1.04) scaleX(-1) translateY(0); }
+  100% { transform: scale(1.16, 1.15) scaleX(-1) translateY(-6px); }
+}
+
+@keyframes urFlamePrism {
+  0% { filter: hue-rotate(0deg) saturate(2) brightness(1.18) drop-shadow(0 0 20px rgba(255, 86, 120, 0.85)); }
+  33% { filter: hue-rotate(120deg) saturate(2) brightness(1.18) drop-shadow(0 0 20px rgba(72, 236, 255, 0.85)); }
+  66% { filter: hue-rotate(240deg) saturate(2) brightness(1.18) drop-shadow(0 0 20px rgba(206, 98, 255, 0.85)); }
+  100% { filter: hue-rotate(360deg) saturate(2) brightness(1.18) drop-shadow(0 0 20px rgba(255, 86, 120, 0.85)); }
+}
+
+.furnace-center img.furnace-body {
+  position: relative;
+  z-index: 2;
+  width: 132px;
+  height: 132px;
   object-fit: contain;
   transition: transform 0.2s ease, filter 0.25s ease;
 }
 
-.furnace-altar.ready .furnace-center img {
-  filter: drop-shadow(0 0 10px rgba(196, 122, 40, 0.45));
+.furnace-altar.ready .furnace-center img.furnace-body {
+  filter: drop-shadow(0 0 10px rgba(196, 122, 40, 0.55));
   animation: furnaceBreathe 1.8s ease-in-out infinite;
 }
 
-.furnace-altar.igniting .furnace-center img {
-  animation: furnaceShake 0.36s linear infinite;
-  filter: drop-shadow(0 0 18px rgba(180, 56, 36, 0.7));
+.furnace-altar.igniting .furnace-center img.furnace-body {
+  animation: furnaceShake 0.34s linear infinite;
+  filter: drop-shadow(0 0 20px rgba(190, 56, 36, 0.8));
 }
 
 @keyframes furnaceBreathe {
@@ -895,7 +998,7 @@
   line-height: 1.55;
 }
 
-/* ===== 7. 闪卡镀膜特效（兼容档案馆浅暖美学） ===== */
+/* ===== 7. 游戏王三档闪卡特效图层（闪卡 HOLO / 碎卡 CRACKED / 碎闪卡 SHATTER + 链上编号） ===== */
 .cyber-foil-badge {
   display: inline-flex;
   align-items: center;
@@ -910,22 +1013,68 @@
 }
 
 .cyber-foil-badge.holo {
-  background: linear-gradient(120deg, #f6d38b, #f5b7d2, #a8e0f0, #f6d38b);
-  background-size: 220% 100%;
-  color: #2c2015;
-  border: 1px solid var(--arc-gold, #96672c);
-  animation: cyberHoloShift 3.5s linear infinite;
+  background: linear-gradient(120deg, #ffe27a, #ff9ce6, #7ef6ff, #ffe27a);
+  background-size: 240% 100%;
+  color: #1f162b;
+  border: 1px solid #c9922b;
+  animation: cyberHoloShift 2.8s linear infinite;
 }
 
-.cyber-foil-badge.glitch {
-  background: var(--arc-navy, #211b33);
-  color: #f6d38b;
-  border: 1px solid var(--arc-seal, #8c2f26);
+.cyber-foil-badge.cracked {
+  background: linear-gradient(135deg, #34283e, #5a4236);
+  color: #f8dfa4;
+  border: 1px solid #c9922b;
 }
 
+.cyber-foil-badge.shatter {
+  background: linear-gradient(120deg, #1b1332, #6f258a, #0e8db5, #b8336a, #1b1332);
+  background-size: 280% 100%;
+  color: #fff6db;
+  border: 1px solid #ffe08a;
+  box-shadow: 0 0 10px rgba(155, 92, 255, 0.5);
+  animation: cyberHoloShift 2.2s linear infinite;
+  cursor: pointer;
+}
+
+.cyber-chain-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #211b33;
+  color: #ffe699;
+  border: 1px solid #dcbd84;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 9.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* --- 档位 1：游戏王闪卡（HOLO：金属光栅 + 七彩斜向扫光） --- */
 .cyber-foil-holo {
   position: relative;
-  box-shadow: 0 0 0 1.5px var(--arc-gold, #96672c), 0 8px 20px -10px rgba(150, 103, 44, 0.55) !important;
+  overflow: hidden;
+  box-shadow: 0 0 0 1.8px #d9a13b, 0 10px 24px -10px rgba(217, 161, 59, 0.65) !important;
+}
+
+.cyber-foil-holo::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 4;
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.14) 0px,
+      rgba(255, 255, 255, 0.14) 1px,
+      transparent 1px,
+      transparent 4px
+    );
+  opacity: 0.65;
 }
 
 .cyber-foil-holo::after {
@@ -934,39 +1083,103 @@
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
+  z-index: 5;
   background: linear-gradient(
     115deg,
-    transparent 24%,
-    rgba(246, 211, 139, 0.28) 42%,
-    rgba(168, 224, 240, 0.26) 52%,
-    rgba(245, 183, 210, 0.22) 62%,
-    transparent 78%
+    transparent 16%,
+    rgba(255, 224, 112, 0.34) 32%,
+    rgba(255, 118, 224, 0.36) 44%,
+    rgba(102, 244, 255, 0.4) 55%,
+    rgba(255, 248, 160, 0.34) 66%,
+    transparent 82%
   );
-  background-size: 240% 240%;
-  animation: cyberHoloShift 4.5s ease-in-out infinite;
-  z-index: 4;
+  background-size: 260% 260%;
+  mix-blend-mode: color-dodge;
+  animation: cyberHoloShift 3.2s ease-in-out infinite;
 }
 
-.cyber-foil-glitch {
+/* --- 档位 2：碎卡（CRACKED：晶体裂纹 + 琥珀金缮微光） --- */
+.cyber-foil-cracked {
   position: relative;
-  box-shadow: -1.5px 0 0 rgba(140, 47, 38, 0.65), 1.5px 0 0 rgba(74, 107, 138, 0.65), 0 8px 18px -10px rgba(33, 27, 51, 0.45) !important;
+  overflow: hidden;
+  box-shadow: 0 0 0 1.8px #96672c, 0 8px 20px -10px rgba(140, 47, 38, 0.5) !important;
 }
 
-.cyber-foil-glitch::after {
+.cyber-foil-cracked::before {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  background: repeating-linear-gradient(
-    0deg,
-    rgba(140, 47, 38, 0.06) 0px,
-    rgba(140, 47, 38, 0.06) 1px,
-    transparent 1px,
-    transparent 5px
-  );
-  animation: cyberGlitchFlicker 4s infinite;
   z-index: 4;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cg fill='none' stroke='%23d49b38' stroke-width='1.3' stroke-opacity='0.78'%3E%3Cpath d='M0 40 L52 74 L98 32 L152 68 L220 28'/%3E%3Cpath d='M52 74 L44 138 L108 164 L164 118 L220 148'/%3E%3Cpath d='M98 32 L112 96 L164 118 L188 192'/%3E%3Cpath d='M0 156 L44 138 L78 220'/%3E%3Cpath d='M108 164 L132 220'/%3E%3Cpath d='M152 68 L174 0'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 180px 180px;
+  opacity: 0.72;
+}
+
+.cyber-foil-cracked::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 5;
+  background: linear-gradient(125deg, transparent 28%, rgba(255, 224, 140, 0.35) 50%, transparent 72%);
+  background-size: 240% 240%;
+  animation: cyberHoloShift 4.8s ease-in-out infinite;
+}
+
+/* --- 档位 3：游戏王碎闪卡（SHATTER：真实碎钻折射图层 + 动态棱镜星芒） --- */
+.cyber-foil-shatter {
+  position: relative;
+  overflow: hidden;
+  box-shadow:
+    0 0 0 2px #f6d365,
+    0 0 18px rgba(164, 92, 255, 0.45),
+    0 0 28px rgba(56, 224, 255, 0.32) !important;
+}
+
+.cyber-foil-shatter::before {
+  content: '';
+  position: absolute;
+  inset: -6%;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 4;
+  background-image: url('../../assets/images/shatter-foil.jpg');
+  background-size: 210px 210px;
+  background-position: 0 0;
+  mix-blend-mode: color-dodge;
+  opacity: 0.62;
+  animation: shatterDrift 5.5s ease-in-out infinite alternate;
+}
+
+.cyber-foil-shatter::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 5;
+  background:
+    linear-gradient(
+      118deg,
+      transparent 10%,
+      rgba(255, 255, 255, 0.32) 26%,
+      rgba(82, 240, 255, 0.34) 40%,
+      rgba(255, 96, 214, 0.34) 54%,
+      rgba(255, 232, 114, 0.36) 68%,
+      transparent 84%
+    );
+  background-size: 280% 280%;
+  mix-blend-mode: screen;
+  animation: cyberHoloShift 2.4s linear infinite;
+}
+
+@keyframes shatterDrift {
+  0% { background-position: 0% 0%; opacity: 0.52; }
+  50% { background-position: 24% 18%; opacity: 0.72; }
+  100% { background-position: 48% 36%; opacity: 0.58; }
 }
 
 @keyframes cyberHoloShift {
@@ -975,11 +1188,23 @@
   100% { background-position: 0% 50%; }
 }
 
-@keyframes cyberGlitchFlicker {
-  0%, 92%, 100% { opacity: 0.45; transform: translateX(0); }
-  94% { opacity: 0.85; transform: translateX(-1.5px); }
-  96% { opacity: 0.8; transform: translateX(1.5px); }
-  98% { opacity: 0.5; transform: translateX(-0.5px); }
+.chain-cert {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--arc-ink, #221b25);
+}
+
+.chain-cert-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--arc-paper, #f5eee1);
+  border: 1px solid var(--arc-gold-soft, #dcbd84);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.65;
+  word-break: break-all;
 }
 
 @media (max-width: 480px) {
