@@ -1861,6 +1861,17 @@ export function initCyberFeatures(api) {
   });
 
   dialogBody.addEventListener('click', (event) => {
+    const modeTab = event.target.closest('[data-slot-mode]');
+    if (modeTab && !slotRolling) {
+      slotMode = modeTab.dataset.slotMode === 'dice' ? 'dice' : 'machine';
+      api.sfx('tick');
+      renderSlotPanel();
+      return;
+    }
+    if (event.target.closest('[data-tiger-spin]')) {
+      spinTigerMachine();
+      return;
+    }
     const slotBet = event.target.closest('[data-slot-bet]');
     if (slotBet) {
       rollSlotDice(slotBet.dataset.slotBet);
@@ -2995,11 +3006,20 @@ export function initCyberFeatures(api) {
     }, 500);
   }
 
-  // ===== 8. 时空挂机仪（充能老虎机条 + 摇骰子猜大小 59%/41% + 5分钟欧气狂热 + UR碎闪界限突破石） =====
+  // ===== 8. 时空🐯机（游乐场三轴拉杆老虎机 100%/次 + 能量梭哈猜大小 All-in ×2 + UR碎闪界限突破石） =====
   const SLOT_ROLL_COST = 100;
   const FEVER_DURATION_MS = 5 * 60 * 1000;
   const DICE_FACES = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+  const TIGER_SYMBOLS = [
+    { id: 'stone', icon: '🌌', label: '突破石' },
+    { id: 'fever', icon: '🔥', label: '双倍狂热' },
+    { id: 'box', icon: '🎁', label: '道具盒' },
+    { id: 'pack', icon: '📦', label: '随机包' },
+    { id: 'tiger', icon: '🐯', label: '招财虎' },
+  ];
+  let slotMode = 'machine';
   let slotRolling = false;
+  let lastTigerResult = null;
   let pendingLbRoll = null;
 
   function renderSlotPanel() {
@@ -3007,19 +3027,77 @@ export function initCyberFeatures(api) {
     const energy = Math.floor(cyber.slot?.energy || 0);
     const feverLeftMs = Math.max(0, (cyber.slot?.feverUntil || 0) - Date.now());
     const feverActive = feverLeftMs > 0;
-    const canRoll = !slotRolling && energy >= SLOT_ROLL_COST;
-    const dieFace = lastSlotOutcome?.roll ? DICE_FACES[lastSlotOutcome.roll] : '🎲';
+    const canSpin = !slotRolling && energy >= SLOT_ROLL_COST;
+    const canAllIn = !slotRolling && energy > 0;
 
     const feverBanner = feverActive
       ? `<div class="slot-fever-banner" id="slotFeverBanner">🔥 欧气狂热时间生效中！全渠道特效/碎闪爆率 <b>×2</b> · 剩余 <b>${padClock(feverLeftMs / 1000)}</b></div>`
       : '';
 
-    const outcomeHtml = lastSlotOutcome
-      ? `<div class="furnace-result ${lastSlotOutcome.win ? 'foil' : 'ash'}">
-          <strong>${lastSlotOutcome.win ? '🎉 猜中大胜！' : '💨 差一点点，未猜中'}（掷出 ${lastSlotOutcome.roll} 点 · ${lastSlotOutcome.roll >= 4 ? '大' : '小'}）</strong>
+    const idleReels = lastTigerResult?.reels || [TIGER_SYMBOLS[4], TIGER_SYMBOLS[4], TIGER_SYMBOLS[4]];
+    const machineHtml = `
+      <div class="tiger-slot-stage">
+        <div class="tiger-cabinet-box${lastTigerResult?.win ? ' is-win' : ''}" id="tigerCabinetBox">
+          <img class="tiger-cabinet-img" src="assets/images/tiger-slot-cabinet.png" alt="时空🐯机">
+          <div class="tiger-marquee-glow" aria-hidden="true"></div>
+          <div class="tiger-reels-window" id="tigerReelsWindow">
+            <div class="tiger-payline" aria-hidden="true"></div>
+            ${idleReels.map((sym, idx) => `
+              <div class="tiger-reel-col${lastTigerResult?.win ? ' is-win' : ''}" data-tiger-reel="${idx}">
+                <div class="tiger-reel-strip">
+                  <div class="tiger-reel-cell" style="height:100%;">
+                    <span>${sym.icon}</span>
+                    <small>${sym.label}</small>
+                  </div>
+                </div>
+              </div>`).join('')}
+          </div>
+          <button type="button" class="tiger-lever-wrap" id="tigerLeverBtn" title="点击或向下拉动摇杆启动（消耗 100% 能量）" ${canSpin ? '' : 'disabled'}>
+            <span class="tiger-lever-mount" aria-hidden="true"></span>
+            <span class="tiger-lever-arm" id="tigerLeverArm" aria-hidden="true">
+              <span class="tiger-lever-shaft"></span>
+              <span class="tiger-lever-knob"></span>
+            </span>
+            <span class="tiger-lever-hint">${slotRolling ? '运转中' : '下拉开摇'}</span>
+          </button>
+        </div>
+      </div>
+      <div class="furnace-actions" style="justify-content:center;">
+        <button type="button" class="arc-btn seal" data-tiger-spin ${canSpin ? '' : 'disabled'}>
+          ${slotRolling ? '🎰 三轴飞转中…' : canSpin ? `🎰 拉动摇杆启动（消耗 ${SLOT_ROLL_COST}% 能量）` : `能量不足 ${SLOT_ROLL_COST}%（当前 ${energy}%）`}
+        </button>
+      </div>
+      ${lastTigerResult ? `
+        <div class="furnace-result ${lastTigerResult.win ? 'foil' : 'ash'}">
+          <strong>${lastTigerResult.win ? `🎉 三连中奖！${lastTigerResult.reels.map((r) => r.icon).join(' ')}` : `💨 差一点点！${lastTigerResult.reels.map((r) => r.icon).join(' ')}`}</strong>
+          <div style="margin-top:4px;font-size:12.5px;">${api.safe(lastTigerResult.detail)}</div>
+        </div>` : ''}
+      <div class="cyber-status-card" style="font-size:12px;">
+        <div><b>充能规则</b>：每次抽卡 <b>+1%</b>；炼丹炼出特效卡按稀有度充能：N <b>+5%</b> / R <b>+10%</b> / SR <b>+25%</b> / SSR <b>+80%</b> / UR <b>+200%</b>，累计无上限。</div>
+        <div><b>老虎机三连奖池</b>：📦 随机卡包 ×1~3 · 🎁 神秘道具盒子 ×1（进背包）· 🔥 5 分钟<b>「欧气狂热时间（双倍特效爆率）」</b>· 🌌 终极奖励<b>「界限突破石」</b>（仅限 UR 碎闪突破 1~5 倍面板与二选一全息进化）。</div>
+      </div>
+    `;
+
+    const dieFace = lastSlotOutcome?.roll ? DICE_FACES[lastSlotOutcome.roll] : '🎲';
+    const diceHtml = `
+      <div class="allin-warn-box">
+        ⚡ <b>全额能量梭哈模式</b>：押注当前<b>全部 ${energy}% 能量条</b>！<br>
+        猜中（<b>41%</b>）直接翻倍至 <b>${energy * 2}%</b> · 猜错（<b>59%</b>）当前能量全部归零！
+      </div>
+      <div class="dice-stage">
+        <div class="dice-cube${slotRolling ? ' rolling' : ''}" id="slotDiceCube">${dieFace}</div>
+        <div class="slot-bet-meta">押小 (1~3) / 押大 (4~6) · 当前梭哈赌注：<b>${energy}%</b></div>
+        <div class="slot-bet-row">
+          <button type="button" class="arc-btn primary" data-slot-bet="small" ${canAllIn ? '' : 'disabled'}>${slotRolling ? '摇骰中…' : `押小 · 赢变 ${energy * 2}%`}</button>
+          <button type="button" class="arc-btn seal" data-slot-bet="big" ${canAllIn ? '' : 'disabled'}>${slotRolling ? '摇骰中…' : `押大 · 赢变 ${energy * 2}%`}</button>
+        </div>
+      </div>
+      ${lastSlotOutcome ? `
+        <div class="furnace-result ${lastSlotOutcome.win ? 'foil' : 'ash'}">
+          <strong>${lastSlotOutcome.win ? '🎉 梭哈翻倍成功！' : '💥 梭哈归零！'}（掷出 ${lastSlotOutcome.roll} 点 · ${lastSlotOutcome.roll >= 4 ? '大' : '小'}）</strong>
           <div style="margin-top:4px;font-size:12.5px;">${api.safe(lastSlotOutcome.detail)}</div>
-        </div>`
-      : '';
+        </div>` : ''}
+    `;
 
     const html = `
       <div class="slot-wrap" data-cyber-panel="slot">
@@ -3028,21 +3106,13 @@ export function initCyberFeatures(api) {
           <b id="slotModalEnergy">${energy}%</b>
         </div>
         ${feverBanner}
-        <div class="dice-stage">
-          <div class="dice-cube${slotRolling ? ' rolling' : ''}" id="slotDiceCube">${dieFace}</div>
-          <div class="slot-bet-meta">每次消耗 <b>${SLOT_ROLL_COST}%</b> 能量摇骰猜大小（小 1~3 / 大 4~6） · 胜率 <b>41%</b> / 败率 <b>59%</b></div>
-          <div class="slot-bet-row">
-            <button type="button" class="arc-btn primary" data-slot-bet="small" ${canRoll ? '' : 'disabled'}>${slotRolling ? '摇骰中…' : '押小 (1-3)'}</button>
-            <button type="button" class="arc-btn seal" data-slot-bet="big" ${canRoll ? '' : 'disabled'}>${slotRolling ? '摇骰中…' : '押大 (4-6)'}</button>
-          </div>
+        <div class="slot-mode-tabs">
+          <button type="button" class="slot-mode-tab${slotMode === 'machine' ? ' active' : ''}" data-slot-mode="machine">🐯 时空🐯机（100%/次）</button>
+          <button type="button" class="slot-mode-tab${slotMode === 'dice' ? ' active' : ''}" data-slot-mode="dice">🎲 梭哈猜大小（All-in ×2）</button>
         </div>
-        ${outcomeHtml}
-        <div class="cyber-status-card" style="font-size:12px;">
-          <div><b>充能规则</b>：每次抽卡 <b>+1%</b>；炼丹炼出特效卡按稀有度充能：N <b>+5%</b> / R <b>+10%</b> / SR <b>+25%</b> / SSR <b>+80%</b> / UR <b>+200%</b>，累计无上限。</div>
-          <div><b>猜中奖池</b>：1~3 个随机卡包 · 神秘道具盒子 ×1（进背包）· 5 分钟<b>「欧气狂热时间（双倍特效爆率）」</b>· 终极奖励<b>「🌌 界限突破石」</b>（仅限 UR 碎闪突破 1~5 倍面板与二选一全息进化）。</div>
-        </div>
+        ${slotMode === 'machine' ? machineHtml : diceHtml}
         <div class="furnace-dup-summary">
-          <span>摇骰战绩：<b>${cyber.slot?.wins || 0} 胜</b> / <b>${cyber.slot?.losses || 0} 负</b></span>
+          <span>累计战绩：<b>${cyber.slot?.wins || 0} 胜</b> / <b>${cyber.slot?.losses || 0} 负</b></span>
           <span>背包界限突破石：<b>${cyber.bag?.limitStones || 0}</b> 颗</span>
         </div>
       </div>
@@ -3050,54 +3120,207 @@ export function initCyberFeatures(api) {
 
     activeModal = 'slot';
     dialog.classList.add('cyber-wide-dialog');
-    api.openDialog('🖥️ 时空挂机仪 · 充能老虎机', html);
+    api.openDialog('🐯 时空🐯机', html);
     syncToolbarState();
+
+    // 绑定右侧机械摇杆的真实下拉拖拽 + 点击交互
+    if (slotMode === 'machine') {
+      const leverBtn = document.getElementById('tigerLeverBtn');
+      const leverArm = document.getElementById('tigerLeverArm');
+      if (leverBtn && leverArm) {
+        let pulling = false;
+        let startY = 0;
+        let pulledEnough = false;
+        leverBtn.addEventListener('pointerdown', (e) => {
+          if (slotRolling || leverBtn.disabled) return;
+          pulling = true;
+          pulledEnough = false;
+          startY = e.clientY;
+          leverBtn.setPointerCapture?.(e.pointerId);
+        });
+        leverBtn.addEventListener('pointermove', (e) => {
+          if (!pulling) return;
+          const dy = Math.max(0, Math.min(72, e.clientY - startY));
+          const deg = 180 - (dy / 72) * 145;
+          leverArm.style.transition = 'none';
+          leverArm.style.transform = `rotate(${deg.toFixed(1)}deg) translateY(${(dy * 0.08).toFixed(1)}px)`;
+          if (dy >= 34) pulledEnough = true;
+        });
+        const finishPull = (isClickFallback) => {
+          if (!pulling) return;
+          pulling = false;
+          leverArm.style.transition = '';
+          leverArm.style.transform = '';
+          if (pulledEnough || isClickFallback) {
+            spinTigerMachine();
+          }
+        };
+        leverBtn.addEventListener('pointerup', (e) => {
+          const moved = Math.abs(e.clientY - startY);
+          finishPull(moved < 10);
+        });
+        leverBtn.addEventListener('pointercancel', () => finishPull(false));
+      }
+    }
   }
 
-  function rollSlotDice(bet) {
+  function spinTigerMachine() {
     const cyber = ensureCyber();
     if (slotRolling) return;
     if ((cyber.slot?.energy || 0) < SLOT_ROLL_COST) {
-      showToast(`能量不足 ${SLOT_ROLL_COST}%，快去抽卡或炼丹充能吧！`);
+      showToast(`能量不足 ${SLOT_ROLL_COST}%，抽卡或炼丹充能后再来拉杆吧！`);
       return;
     }
 
     slotRolling = true;
     cyber.slot.energy = Math.max(0, Math.floor(cyber.slot.energy - SLOT_ROLL_COST));
 
-    // 严格 41% 胜 / 59% 负，并反推匹配真实骰子点数
+    // 41% 中奖（三连出货）/ 59% 未中奖
+    const win = Math.random() < 0.41;
+    let reels;
+    let detail = '三轴未连成一线，老虎机吞下了能量，再来一局！';
+    let rewardTier = 0;
+
+    if (win) {
+      cyber.slot.wins = (cyber.slot.wins || 0) + 1;
+      const prizeRoll = Math.random();
+      if (prizeRoll < 0.10) {
+        cyber.bag.limitStones = (cyber.bag.limitStones || 0) + 1;
+        reels = [TIGER_SYMBOLS[0], TIGER_SYMBOLS[0], TIGER_SYMBOLS[0]];
+        detail = '🌌 终极 777！爆出「界限突破石 ×1」（已存入背包，仅限 UR 碎闪使用）！';
+        rewardTier = 4;
+      } else if (prizeRoll < 0.30) {
+        const base = Math.max(Date.now(), cyber.slot.feverUntil || 0);
+        cyber.slot.feverUntil = base + FEVER_DURATION_MS;
+        reels = [TIGER_SYMBOLS[1], TIGER_SYMBOLS[1], TIGER_SYMBOLS[1]];
+        detail = '🔥 触发 5 分钟「欧气狂热时间」！全渠道特效与碎闪爆率翻倍（×2）！';
+        rewardTier = 3;
+      } else if (prizeRoll < 0.58) {
+        cyber.bag.boxes = (cyber.bag.boxes || 0) + 1;
+        reels = [TIGER_SYMBOLS[2], TIGER_SYMBOLS[2], TIGER_SYMBOLS[2]];
+        detail = '🎁 退币口吐出「神秘道具盒子 ×1」（已直接塞进背包）！';
+        rewardTier = 2;
+      } else {
+        const packCount = 1 + Math.floor(Math.random() * 3);
+        const granted = api.grantRandomPacks(packCount);
+        reels = [TIGER_SYMBOLS[3], TIGER_SYMBOLS[3], TIGER_SYMBOLS[3]];
+        detail = `📦 爆出 ${packCount} 个随机卡包：${granted.names.join('、')}`;
+        rewardTier = 2;
+      }
+    } else {
+      cyber.slot.losses = (cyber.slot.losses || 0) + 1;
+      // 45% 概率前两轴相同制造听牌悬念，确保第三轴不相同
+      const a = TIGER_SYMBOLS[Math.floor(Math.random() * TIGER_SYMBOLS.length)];
+      const b = Math.random() < 0.45 ? a : TIGER_SYMBOLS[(TIGER_SYMBOLS.indexOf(a) + 1 + Math.floor(Math.random() * (TIGER_SYMBOLS.length - 1))) % TIGER_SYMBOLS.length];
+      let c = TIGER_SYMBOLS[Math.floor(Math.random() * TIGER_SYMBOLS.length)];
+      if (a.id === b.id && c.id === a.id) {
+        c = TIGER_SYMBOLS[(TIGER_SYMBOLS.indexOf(a) + 1) % TIGER_SYMBOLS.length];
+      }
+      reels = [a, b, c];
+    }
+
+    api.storeSave();
+    syncToolbarState();
+
+    // 摇杆机械下拉动画 + 更新能量显示
+    const energyEl = document.getElementById('slotModalEnergy');
+    if (energyEl) energyEl.textContent = `${Math.floor(cyber.slot.energy)}%`;
+    const cabinet = document.getElementById('tigerCabinetBox');
+    const leverBtn = document.getElementById('tigerLeverBtn');
+    const spinBtn = dialogBody.querySelector('[data-tiger-spin]');
+    if (leverBtn) {
+      leverBtn.disabled = true;
+      leverBtn.classList.add('is-pulled');
+      setTimeout(() => leverBtn.classList.remove('is-pulled'), 260);
+    }
+    if (spinBtn) { spinBtn.disabled = true; spinBtn.textContent = '🎰 三轴飞转中…'; }
+    cabinet?.classList.remove('is-win');
+    cabinet?.classList.add('is-spinning');
+    api.sfx('tick');
+
+    const reelCols = [...dialogBody.querySelectorAll('[data-tiger-reel]')];
+    const stopDurations = [1150, 1850, 2650];
+    const isTease = reels[0].id === reels[1].id;
+
+    reelCols.forEach((col, idx) => {
+      const strip = col.querySelector('.tiger-reel-strip');
+      if (!strip) return;
+      const cellH = Math.max(54, Math.round(col.clientHeight || 82));
+      const totalSteps = 16 + idx * 6;
+      const cells = [];
+      for (let i = 0; i < totalSteps; i++) {
+        const sym = i === totalSteps - 1
+          ? reels[idx]
+          : TIGER_SYMBOLS[Math.floor(Math.random() * TIGER_SYMBOLS.length)];
+        cells.push(`<div class="tiger-reel-cell" style="height:${cellH}px;"><span>${sym.icon}</span><small>${sym.label}</small></div>`);
+      }
+      strip.style.transition = 'none';
+      strip.style.transform = 'translateY(0px)';
+      strip.innerHTML = cells.join('');
+      col.classList.remove('is-win', 'is-tease');
+      col.classList.add('is-blur');
+
+      void strip.offsetHeight;
+      const targetY = (totalSteps - 1) * cellH;
+      strip.style.transition = `transform ${stopDurations[idx]}ms cubic-bezier(0.14, 0.94, 0.22, 1.04)`;
+      strip.style.transform = `translateY(-${targetY}px)`;
+
+      // 停轴音效 + 清晰化
+      setTimeout(() => {
+        col.classList.remove('is-blur');
+        if (activeModal === 'slot' && dialog.open) api.sfx('tick');
+        if (idx === 1 && isTease && reelCols[2]) {
+          reelCols[2].classList.add('is-tease');
+        }
+      }, stopDurations[idx] - 90);
+    });
+
+    // 终轴落定结算
+    setTimeout(() => {
+      slotRolling = false;
+      lastTigerResult = { win, reels, detail };
+      cabinet?.classList.remove('is-spinning');
+      reelCols.forEach((c) => c.classList.remove('is-tease'));
+      if (win) {
+        cabinet?.classList.add('is-win');
+        reelCols.forEach((c) => c.classList.add('is-win'));
+        api.playPackRewardFx(rewardTier, cabinet);
+        if (rewardTier === 4) showToast('🌌 终极 777！时空🐯机爆出「界限突破石 ×1」！', 'foil');
+        else if (rewardTier === 3) showToast('🔥 欧气狂热时间开启！5 分钟双倍特效爆率！', 'foil');
+        else showToast(`🐯 时空🐯机中奖！${detail}`);
+      } else {
+        showToast('🐯 时空🐯机未连成三连，再来一局！');
+      }
+      if (activeModal === 'slot' && dialog.open) renderSlotPanel();
+    }, stopDurations[2] + 180);
+  }
+
+  function rollSlotDice(bet) {
+    const cyber = ensureCyber();
+    if (slotRolling) return;
+    const stake = Math.floor(cyber.slot?.energy || 0);
+    if (stake <= 0) {
+      showToast('当前能量条为 0%，先去抽卡或炼丹充能吧！');
+      return;
+    }
+
+    slotRolling = true;
+
+    // 严格 41% 胜 / 59% 负，全额梭哈当前能量条：赢翻倍(×2)，输归零(0%)
     const win = Math.random() < 0.41;
     const isBigOutcome = (bet === 'big' && win) || (bet === 'small' && !win);
     const roll = isBigOutcome
       ? 4 + Math.floor(Math.random() * 3)
       : 1 + Math.floor(Math.random() * 3);
 
-    let detail = '能量化作时空涟漪消散了，再接再厉！';
-    let rewardTier = 0;
+    let detail = `梭哈 ${stake}% 能量未能猜中，能量条已归零（0%），再接再厉！`;
     if (win) {
       cyber.slot.wins = (cyber.slot.wins || 0) + 1;
-      const prizeRoll = Math.random();
-      if (prizeRoll < 0.10) {
-        cyber.bag.limitStones = (cyber.bag.limitStones || 0) + 1;
-        detail = '🌌 终极头奖！获得「界限突破石 ×1」（已存入背包，仅限 UR 碎闪使用）！';
-        rewardTier = 4;
-      } else if (prizeRoll < 0.30) {
-        const base = Math.max(Date.now(), cyber.slot.feverUntil || 0);
-        cyber.slot.feverUntil = base + FEVER_DURATION_MS;
-        detail = '🔥 触发 5 分钟「欧气狂热时间」！全渠道特效与碎闪爆率翻倍（×2）！';
-        rewardTier = 3;
-      } else if (prizeRoll < 0.58) {
-        cyber.bag.boxes = (cyber.bag.boxes || 0) + 1;
-        detail = '🎁 直接塞进背包「神秘道具盒子 ×1」，快去背包 CS:GO 开箱！';
-        rewardTier = 2;
-      } else {
-        const packCount = 1 + Math.floor(Math.random() * 3);
-        const granted = api.grantRandomPacks(packCount);
-        detail = `📦 爆出 ${packCount} 个随机卡包：${granted.names.join('、')}`;
-        rewardTier = 2;
-      }
+      cyber.slot.energy = stake * 2;
+      detail = `全额梭哈 ${stake}% 猜中翻倍！能量条暴涨至 ${stake * 2}%（快去时空🐯机狂拉摇杆）！`;
     } else {
       cyber.slot.losses = (cyber.slot.losses || 0) + 1;
+      cyber.slot.energy = 0;
     }
 
     api.storeSave();
@@ -3105,8 +3328,6 @@ export function initCyberFeatures(api) {
 
     // 播放骰子滚动动画
     const cube = document.getElementById('slotDiceCube');
-    const energyEl = document.getElementById('slotModalEnergy');
-    if (energyEl) energyEl.textContent = `${Math.floor(cyber.slot.energy)}%`;
     dialogBody.querySelectorAll('[data-slot-bet]').forEach((b) => { b.disabled = true; });
 
     let ticks = 0;
@@ -3122,12 +3343,10 @@ export function initCyberFeatures(api) {
         slotRolling = false;
         lastSlotOutcome = { win, roll, bet, detail };
         if (win) {
-          api.playPackRewardFx(rewardTier, cube);
-          if (rewardTier === 4) showToast('🌌 终极出货！摇骰赢取「界限突破石 ×1」！', 'foil');
-          else if (rewardTier === 3) showToast('🔥 欧气狂热时间开启！5 分钟双倍特效爆率！', 'foil');
-          else showToast(`🎲 摇骰猜中！${detail}`);
+          api.playPackRewardFx(3, cube);
+          showToast(`🎲 梭哈猜中！能量从 ${stake}% 翻倍至 ${stake * 2}%！`, 'foil');
         } else {
-          showToast(`🎲 掷出 ${roll} 点（${roll >= 4 ? '大' : '小'}），未猜中`);
+          showToast(`🎲 掷出 ${roll} 点（${roll >= 4 ? '大' : '小'}），梭哈 ${stake}% 能量归零`);
         }
         if (activeModal === 'slot' && dialog.open) renderSlotPanel();
       }

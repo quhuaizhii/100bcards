@@ -3034,3 +3034,249 @@ dialog.cyber-wide-dialog {
     grid-template-columns: 1fr;
   }
 }
+
+/* ===== 时空🐯机：双模式页签 + 游乐场三轴老虎机 + 3D 机械摇杆 ===== */
+.slot-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.slot-mode-tab {
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--arc-line, #d8cdb4);
+  background: var(--arc-paper, #f5eee1);
+  color: var(--arc-ink-2, #5c5460);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.slot-mode-tab.active {
+  background: linear-gradient(180deg, #fff6df, #f5deb0);
+  border-color: #c99238;
+  color: #5b370b;
+  box-shadow: 0 2px 6px rgba(176, 118, 28, 0.18);
+}
+
+.tiger-slot-stage {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 6px 46px 6px 8px;
+  user-select: none;
+  touch-action: pan-y;
+}
+.tiger-cabinet-box {
+  position: relative;
+  width: min(296px, 68vw);
+  aspect-ratio: 640 / 982;
+  flex-shrink: 0;
+}
+.tiger-cabinet-img {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 12px 22px rgba(62, 34, 10, 0.24));
+}
+.tiger-marquee-glow {
+  position: absolute;
+  left: 6%;
+  top: 1%;
+  width: 88%;
+  height: 25%;
+  z-index: 3;
+  border-radius: 50% 50% 10% 10%;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 45%, rgba(255, 224, 116, 0.58), rgba(255, 166, 38, 0.18) 55%, transparent 75%);
+  mix-blend-mode: screen;
+}
+.tiger-cabinet-box.is-spinning .tiger-marquee-glow,
+.tiger-cabinet-box.is-win .tiger-marquee-glow {
+  opacity: 1;
+  animation: tigerMarqueePulse 0.42s ease-in-out infinite alternate;
+}
+@keyframes tigerMarqueePulse {
+  from { opacity: 0.35; filter: brightness(0.95); }
+  to { opacity: 1; filter: brightness(1.38); }
+}
+
+/* 三轴滚轮视窗：像素级贴合虎机黑屏 (13.59%, 29.43%, 72.97%, 27.39%) */
+.tiger-reels-window {
+  position: absolute;
+  left: 13.6%;
+  top: 29.4%;
+  width: 72.9%;
+  height: 27.4%;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  padding: 4px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #1b120b, #2c1c11 50%, #1b120b);
+  overflow: hidden;
+  box-shadow: inset 0 4px 10px rgba(0, 0, 0, 0.72), inset 0 -4px 10px rgba(0, 0, 0, 0.72);
+}
+.tiger-reels-window::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(16, 9, 4, 0.56) 0%, rgba(16, 9, 4, 0.04) 24%, rgba(255, 250, 232, 0.14) 50%, rgba(16, 9, 4, 0.04) 76%, rgba(16, 9, 4, 0.6) 100%);
+}
+.tiger-payline {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 50%;
+  height: 2px;
+  transform: translateY(-50%);
+  z-index: 6;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(224, 62, 45, 0.85), rgba(255, 215, 102, 0.96), rgba(224, 62, 45, 0.85));
+  box-shadow: 0 0 6px rgba(255, 200, 72, 0.88);
+}
+.tiger-reel-col {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #e7d8b9 0%, #fffaf0 22%, #ffffff 50%, #fffaf0 78%, #e2d1ae 100%);
+  border: 1px solid rgba(138, 92, 34, 0.55);
+}
+.tiger-reel-col.is-tease {
+  box-shadow: inset 0 0 12px rgba(255, 196, 46, 0.92);
+  border-color: #f6c443;
+}
+.tiger-reel-col.is-win {
+  box-shadow: inset 0 0 14px rgba(255, 206, 56, 0.96);
+  border-color: #ffcf4d;
+}
+.tiger-reel-strip {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  will-change: transform;
+  transform: translateY(0px);
+}
+.tiger-reel-col.is-blur .tiger-reel-strip {
+  filter: blur(0.9px);
+}
+.tiger-reel-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 1;
+}
+.tiger-reel-cell span {
+  font-size: clamp(22px, 5.4vw, 30px);
+  filter: drop-shadow(0 2px 2px rgba(66, 36, 8, 0.25));
+}
+.tiger-reel-cell small {
+  margin-top: 2px;
+  font-size: 9px;
+  font-weight: 800;
+  color: #6b4517;
+  letter-spacing: 0.02em;
+}
+
+/* 右侧 3D 机械摇杆（点击或向下拖拽启动） */
+.tiger-lever-wrap {
+  position: absolute;
+  right: -42px;
+  top: 33%;
+  width: 46px;
+  height: 150px;
+  z-index: 6;
+  cursor: grab;
+  touch-action: none;
+  border: none;
+  background: transparent;
+  padding: 0;
+}
+.tiger-lever-wrap:active {
+  cursor: grabbing;
+}
+.tiger-lever-wrap[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.tiger-lever-mount {
+  position: absolute;
+  left: 0;
+  top: 54px;
+  width: 16px;
+  height: 44px;
+  border-radius: 0 9px 9px 0;
+  background: linear-gradient(180deg, #e8bf6a, #9e6a21 48%, #6d430f);
+  border: 1px solid #59330a;
+  box-shadow: inset 0 2px 4px rgba(255, 240, 190, 0.5), 2px 4px 8px rgba(0, 0, 0, 0.28);
+}
+.tiger-lever-arm {
+  position: absolute;
+  left: 11px;
+  top: 68px;
+  width: 10px;
+  height: 76px;
+  transform-origin: 5px 8px;
+  transform: rotate(180deg) translateY(0);
+  transition: transform 0.36s cubic-bezier(0.22, 1.28, 0.36, 1);
+}
+.tiger-lever-wrap.is-pulled .tiger-lever-arm {
+  transform: rotate(35deg) translateY(6px);
+  transition: transform 0.18s cubic-bezier(0.32, 0.04, 0.68, 0.96);
+}
+.tiger-lever-shaft {
+  position: absolute;
+  left: 1px;
+  top: 0;
+  width: 8px;
+  height: 62px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #b88738, #fff1c2 45%, #8a5b18);
+  box-shadow: 2px 2px 6px rgba(0, 0, 0, 0.32);
+}
+.tiger-lever-knob {
+  position: absolute;
+  left: -9px;
+  top: 48px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, #ff9384, #d92d20 55%, #7e110a 100%);
+  border: 1.5px solid #6b1109;
+  box-shadow: 0 4px 10px rgba(96, 12, 8, 0.45), inset 0 2px 4px rgba(255, 210, 200, 0.55);
+}
+.tiger-lever-hint {
+  position: absolute;
+  left: 2px;
+  bottom: 0;
+  width: 46px;
+  text-align: center;
+  font-size: 10px;
+  font-weight: 800;
+  color: #8b3b14;
+  white-space: nowrap;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.allin-warn-box {
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: #fff5ea;
+  border: 1px dashed #d69650;
+  color: #7c4212;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+}
