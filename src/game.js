@@ -11,6 +11,7 @@ import { createLanguageLoader } from './i18n/loader.js';
 import { createSaveStorage } from './game/save-storage.js';
 import { encodeArchive, decodeArchive, ARCHIVE_FORMAT, ARCHIVE_VERSION } from './game/archive-code.js';
 import { defaultCyberState, normalizeCyberState, foilBadgeMarkup, serialFlipMarkup, foilClassName, initCyberFeatures } from './game/cyber-features.js';
+import { initRaceRoom } from './game/race-room.js';
 
 (async()=>{
 const olderEngine=typeof Array.prototype.findLast!=='function'||typeof Object.hasOwn!=='function';
@@ -3761,7 +3762,8 @@ function advanceDrama(state,person,queue){
   return {left,targets,queue};
 }
 
-const STORE='human-archive-pixel-2';
+const RACE_ROOM_ID=(()=>{try{const raw=new URLSearchParams(location.search).get('race')||'';const clean=raw.trim().toUpperCase().replace(/[^A-Z0-9_-]/g,'').slice(0,16);return clean.length>=4?clean:'';}catch{return '';}})();
+const STORE=RACE_ROOM_ID?`human-archive-race-${RACE_ROOM_ID}`:'human-archive-pixel-2';
 let storageIssue=false;
 function validKey(key){
   if(typeof key!=='string'||!/^\d{1,12}:\d{1,4}$/.test(key))return false;
@@ -3850,6 +3852,7 @@ const loadCollectedPerson=key=>{
 function storeSave(){
   try{saveStorage.write(save);storageIssue=false;}
   catch{storageIssue=saveStorage.blocked?'read':'write';}
+  if(typeof raceController!=='undefined')raceController?.publishScore?.();
 }
 const levelWeights=createLevelWeights(BASE_CARD_WEIGHTS);
 function applyLevel(){BASE_CARD_WEIGHTS.splice(0,5,...levelWeights(save.level.lv));}
@@ -7475,6 +7478,27 @@ var cyberController = initCyberFeatures({
   },
 });
 void cyberController;
+var raceController = initRaceRoom({
+  roomId: RACE_ROOM_ID,
+  getSave: () => save,
+  getPlayerId: () => save.cyber?.playerId || 'ARC-PLAYER',
+  loadCollectedPerson,
+  nameOf,
+  safe,
+  sfx,
+  openDialog,
+  navigationLocked,
+  showToast: (text) => {
+    const host = document.getElementById('cyberToastHost');
+    if (!host) return;
+    const item = document.createElement('div');
+    item.className = 'cyber-toast foil';
+    item.textContent = text;
+    host.appendChild(item);
+    setTimeout(() => item.remove(), 3400);
+  },
+});
+void raceController;
 checkTrophies(trophyFirstRun);
 
 window.requestIdleCallback?.(prepareCardBackArt);
