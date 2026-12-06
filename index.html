@@ -24,11 +24,10 @@
 <header class="topbar">
   <span></span>
   <nav class="tools" aria-label="游戏菜单">
-    <button type="button" class="cyber-tool-btn" id="furnaceButton" aria-label="赛博炼丹炉" title="赛博炼丹炉">🔥 炼丹炉</button>
-    <button type="button" class="cyber-tool-btn" id="cyberSwitchButton" aria-label="赛博功能开关" aria-pressed="false" title="赛博功能开关"><i class="cyber-dot" aria-hidden="true"></i>⚙️ 开关</button>
     <button class="icon-button" id="soundButton" aria-label="关闭音效" title="关闭音效"></button>
   </nav>
 </header>
+<aside class="cyber-ticker" id="cyberTicker" aria-label="全服欧皇速报" hidden></aside>
 <main>
   <section id="homeView" aria-labelledby="gameTitle">
     <div class="intro">
@@ -122,6 +121,9 @@
       <button type="button" class="entry" id="binderButton"><span class="entry-icon" data-entry="binder"></span><span>图鉴</span></button>
       <button type="button" class="entry" id="trophyButton"><span class="entry-icon" data-entry="trophy"></span><span>奖杯</span></button>
       <button type="button" class="entry" id="marketButton"><span class="entry-icon" data-entry="market"></span><span>市场</span></button>
+      <button type="button" class="entry" id="furnaceButton"><span class="entry-icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.2c1.8 2 2.4 3.5 1.8 5.2 1-.6 1.8-1.4 2.1-2.5 1.5 1.5 2.1 3.3 2.1 5.1a6 6 0 1 1-12 0c0-2.6 1.5-5.1 4-6.9.2 1.2.8 2 1.5 2.4.4-1.2.4-2.2.5-3.3Z"/><path d="M7.8 14.5c.6.8 1.4 1.2 2.2 1.2 1.4 0 2.4-1 2.4-2.4"/></svg></span><span>炼丹</span></button>
+      <button type="button" class="entry" id="arenaButton"><span class="entry-icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 15.5 14.8 5.2M12.2 4.5h3.3v3.3M5.5 11.5l3 3M15.5 15.5 5.2 5.2M7.8 4.5H4.5v3.3M14.5 11.5l-3 3"/></svg><i class="cyber-entry-badge" id="arenaBadge" hidden></i></span><span>斗兽</span></button>
+      <button type="button" class="entry" id="cyberSwitchButton" aria-pressed="false"><span class="entry-icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h12M4 14h12"/><circle cx="7.5" cy="6" r="2.2" fill="var(--arc-card,#fbf7ee)"/><circle cx="12.5" cy="14" r="2.2" fill="var(--arc-card,#fbf7ee)"/></svg><i class="cyber-entry-dot" aria-hidden="true"></i></span><span>开关</span></button>
     </nav>
     <div class="home-foot"><div class="foot-left"><button type="button" class="lang-button" id="langButton" aria-label="语言"></button></div><p class="counter" id="homeCount"></p><div class="foot-right"><button type="button" class="archive-dock-button" id="archiveButton" aria-label="存档管理" aria-haspopup="dialog" aria-controls="dialog" hidden><span data-icon="archive" aria-hidden="true"></span><span>存档</span></button><button type="button" class="lang-button gift-button" id="giftButton" aria-label="礼物"><span class="gift-color-icon" data-entry="gift"></span><span>礼物</span></button></div></div>
   </footer>

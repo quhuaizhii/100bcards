@@ -4550,6 +4550,7 @@ function renderPerson(p,source,animate=false,cue=null){
   const role=p.role?' · '+safe(p.role):'';
   const grade=RARITIES[p.tier].key;
   const cyberFoil=save.cyber?.foils?.[personKey(p)]||null;
+  if(animate&&p.tier>=3&&typeof cyberController!=='undefined')cyberController?.announceLuckyPull?.(p,'抽中');
   cardStage.className='card-stage '+grade+(reveal?'':' lit')+(quick?' batch-rarity':'');
   card.className=`card rarity-frame ${grade}${foilClassName(cyberFoil)}${reveal?' hold':''}${quick?' batch-flip':''}`;
   renderCardStack(source==='home'&&revealTotal>1?revealTotal:0,reveal);
@@ -7026,8 +7027,9 @@ paintLangButton();
 fitTitle();
 fitDock();
 
-// 初始化赛博扩展（功能开关面板、市场倒计时自动领包、赛博炼丹炉）
-initCyberFeatures({
+// 初始化赛博扩展（功能开关面板、市场倒计时自动领包、欧皇弹幕、赛博炼丹炉、3v3 斗兽场）
+const RANDOM_REWARD_POOL = Object.keys(PACK_KINDS).filter((k) => k !== 'past' && k !== 'namesake' && k !== 'gold');
+const cyberController = initCyberFeatures({
   getSave: () => save,
   storeSave,
   sfx,
@@ -7041,6 +7043,41 @@ initCyberFeatures({
     const now = Date.now(), m = marketState(now);
     const shelfEnd = (shelfSlot(now) + 1) * SHELF_INTERVAL;
     return { shelfLeftMs: Math.max(0, shelfEnd - now), baseLeftMs: Math.max(0, baseLeft(m)) };
+  },
+  grantRandomPacks: (count = 1) => {
+    const names = [];
+    for (let i = 0; i < count; i++) {
+      const kindKey = RANDOM_REWARD_POOL[Math.floor(Math.random() * RANDOM_REWARD_POOL.length)] || 'base';
+      const packKey = `${kindKey}:1`;
+      save.packs[packKey] = (save.packs[packKey] ?? 0) + 1;
+      names.push(packKind(packKey).name);
+    }
+    storeSave();
+    renderTray();
+    syncCurrentPack();
+    return { count, names };
+  },
+  sampleBotTeam: (playerTeam) => {
+    const team = [];
+    for (let i = 0; i < 3; i++) {
+      const refTier = playerTeam[i]?.person?.tier ?? 1;
+      const targetTier = Math.max(0, Math.min(4, refTier + (Math.random() < 0.25 ? 1 : Math.random() < 0.35 ? -1 : 0)));
+      let p = null;
+      if (targetTier === 4) p = drawHistoricalUR(new Set());
+      if (!p) {
+        const block = GIFT_BLOCKS.find(([t]) => t === targetTier);
+        for (let n = 0; n < 2000; n++) {
+          const id = block ? giftId(giftSlotAt(targetTier, Math.random())) : 1 + Math.floor(Math.random() * TOTAL);
+          const identity = identityOf(id);
+          const age = Math.floor(identity.maxAge * (0.3 + Math.random() * 0.55));
+          const cand = snapshot(identity, age);
+          if (cand.tier === targetTier) { p = cand; break; }
+        }
+      }
+      if (!p) p = drawFromPack('base:1').person;
+      team.push({ key: null, person: p });
+    }
+    return team;
   },
   autoClaimMarketPacks: () => {
     const now = Date.now(), m = marketState(now);
@@ -7124,6 +7161,7 @@ initCyberFeatures({
     if (p) renderPerson(p, 'binder', false);
   },
 });
+void cyberController;
 
 window.requestIdleCallback?.(prepareCardBackArt);
 
