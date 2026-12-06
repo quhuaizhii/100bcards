@@ -2105,31 +2105,35 @@ dialog.cyber-wide-dialog {
   overflow-y: auto;
 }
 
-/* ===== 10. 三小只随机乱入（仿 dsh-pet 桌宠交互舞台） ===== */
+/* ===== 10. 三小只随机乱入（仿 dsh-pet 跑动巡逻、四处张望、捣蛋与甩礼盒逃跑） ===== */
 .cyber-pet-stage {
   position: fixed;
-  right: 22px;
-  bottom: 92px;
+  left: 0;
+  top: 0;
   z-index: 9500;
-  width: 220px;
+  width: 224px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   user-select: none;
   touch-action: none;
-  animation: petPopIn 0.42s cubic-bezier(0.2, 1.35, 0.4, 1);
+  --pet-dir: 1;
+  will-change: left, top, transform;
 }
 
-.cyber-pet-stage.leaving {
-  opacity: 0;
-  transform: translateY(24px) scale(0.85);
-  transition: opacity 0.35s ease, transform 0.35s ease;
+.cyber-pet-stage.moving {
+  transition: left 1.45s cubic-bezier(0.35, 0.05, 0.25, 1), top 1.45s cubic-bezier(0.35, 0.05, 0.25, 1);
+}
+
+.cyber-pet-stage.escaping {
+  transition: left 0.95s cubic-bezier(0.55, 0.02, 0.9, 0.4), top 0.95s ease-in, opacity 0.95s ease-in;
+  opacity: 0.15;
 }
 
 .cyber-pet-bubble {
   position: relative;
-  max-width: 220px;
+  max-width: 228px;
   padding: 7px 11px;
   border-radius: 13px;
   background: rgba(251, 247, 238, 0.97);
@@ -2156,8 +2160,8 @@ dialog.cyber-wide-dialog {
 
 .cyber-pet-avatar-wrap {
   position: relative;
-  width: 146px;
-  height: 146px;
+  width: 158px;
+  height: 158px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2168,37 +2172,86 @@ dialog.cyber-wide-dialog {
   cursor: grabbing;
 }
 
+.cyber-pet-flip {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: scaleX(var(--pet-dir));
+  transition: transform 0.18s ease;
+}
+
 .cyber-pet-img {
-  width: 138px;
-  height: 138px;
+  width: 148px;
+  height: 148px;
   object-fit: contain;
   pointer-events: none;
-  filter: drop-shadow(0 8px 14px rgba(42, 28, 16, 0.28));
-  animation: petIdleFloat 2.4s ease-in-out infinite;
-  transform-origin: 50% 85%;
-  transition: transform 0.15s ease;
+  filter: drop-shadow(0 10px 14px rgba(42, 28, 16, 0.28));
+  animation: petIdleFloat 2.2s ease-in-out infinite;
+  transform-origin: 50% 82%;
+}
+
+.cyber-pet-stage.pet-running .cyber-pet-img {
+  animation: petRunBounce 0.34s ease-in-out infinite;
+}
+
+.cyber-pet-stage.pet-looking .cyber-pet-img {
+  animation: petLookAround 1.3s ease-in-out infinite;
+}
+
+.cyber-pet-stage.pet-discover .cyber-pet-img {
+  animation: petDiscoverHop 0.45s ease-in-out 2;
+}
+
+.cyber-pet-stage.pet-mischief .cyber-pet-img {
+  animation: petMischiefSpin 0.72s ease-in-out 2;
+}
+
+.cyber-pet-stage.pet-throwing .cyber-pet-img {
+  animation: petThrowGift 0.55s ease-in-out;
 }
 
 .cyber-pet-stage.pet-dragging .cyber-pet-img {
-  animation: petDragSwing 0.35s ease-in-out infinite alternate;
+  animation: petDragSwing 0.3s ease-in-out infinite alternate;
 }
 
 .cyber-pet-stage.pet-poked .cyber-pet-img {
-  animation: petSquish 0.38s cubic-bezier(0.2, 1.4, 0.4, 1);
+  animation: petSquish 0.36s cubic-bezier(0.2, 1.4, 0.4, 1);
 }
 
-.cyber-pet-heart {
+.cyber-pet-fx {
   position: absolute;
   left: 50%;
-  top: 20%;
-  font-size: 18px;
+  top: 10%;
+  font-size: 20px;
   pointer-events: none;
-  animation: petHeartRise 0.85s ease-out forwards;
+  z-index: 4;
+  animation: petHeartRise 0.95s ease-out forwards;
+}
+
+.cyber-pet-dust {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  font-size: 16px;
+  pointer-events: none;
+  opacity: 0.85;
+  animation: petDustFade 0.55s ease-out forwards;
+}
+
+.cyber-flying-gift {
+  position: fixed;
+  z-index: 9800;
+  font-size: 36px;
+  pointer-events: none;
+  filter: drop-shadow(0 0 14px rgba(255, 206, 84, 0.95));
+  transition: left 0.82s cubic-bezier(0.22, 0.61, 0.36, 1), top 0.82s cubic-bezier(0.18, -0.45, 0.35, 1.15), transform 0.82s ease-out;
 }
 
 .cyber-pet-hud {
   width: 100%;
-  padding: 7px 10px;
+  padding: 6px 9px;
   border-radius: 12px;
   background: rgba(251, 247, 238, 0.96);
   border: 1px solid var(--arc-gold-soft, #dcbd84);
@@ -2247,31 +2300,62 @@ dialog.cyber-wide-dialog {
   font-size: 11px;
 }
 
-@keyframes petPopIn {
-  from { opacity: 0; transform: translateY(36px) scale(0.7); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
 @keyframes petIdleFloat {
   0%, 100% { transform: translateY(0) rotate(0deg); }
-  50% { transform: translateY(-6px) rotate(1.5deg); }
+  50% { transform: translateY(-7px) rotate(2deg); }
+}
+
+@keyframes petRunBounce {
+  0%, 100% { transform: translateY(0) rotate(6deg) scale(1.02, 0.96); }
+  50% { transform: translateY(-14px) rotate(-5deg) scale(0.96, 1.05); }
+}
+
+@keyframes petLookAround {
+  0%, 100% { transform: rotate(0deg) scaleX(1); }
+  25% { transform: rotate(-9deg) scaleX(1); }
+  50% { transform: rotate(0deg) scaleX(-1); }
+  75% { transform: rotate(9deg) scaleX(-1); }
+}
+
+@keyframes petDiscoverHop {
+  0%, 100% { transform: translateY(0) scale(1); }
+  45% { transform: translateY(-20px) scale(1.08, 0.95); }
+}
+
+@keyframes petMischiefSpin {
+  0% { transform: rotate(0deg) scale(1); }
+  30% { transform: rotate(-16deg) scale(1.08); }
+  65% { transform: rotate(16deg) scale(1.08); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+
+@keyframes petThrowGift {
+  0% { transform: rotate(0deg) scale(1); }
+  40% { transform: rotate(-22deg) scale(0.94, 1.06); }
+  75% { transform: rotate(18deg) scale(1.12, 0.92); }
+  100% { transform: rotate(0deg) scale(1); }
 }
 
 @keyframes petDragSwing {
-  from { transform: rotate(-9deg) scale(1.04); }
-  to { transform: rotate(9deg) scale(1.04); }
+  from { transform: rotate(-11deg) scale(1.05); }
+  to { transform: rotate(11deg) scale(1.05); }
 }
 
 @keyframes petSquish {
   0% { transform: scale(1, 1); }
-  35% { transform: scale(1.16, 0.84); }
-  70% { transform: scale(0.94, 1.07); }
+  35% { transform: scale(1.18, 0.82); }
+  70% { transform: scale(0.92, 1.08); }
   100% { transform: scale(1, 1); }
 }
 
 @keyframes petHeartRise {
-  from { opacity: 1; transform: translate(-50%, 0) scale(0.8); }
-  to { opacity: 0; transform: translate(-50%, -44px) scale(1.3); }
+  from { opacity: 1; transform: translate(-50%, 0) scale(0.75); }
+  to { opacity: 0; transform: translate(-50%, -48px) scale(1.35); }
+}
+
+@keyframes petDustFade {
+  from { opacity: 0.9; transform: translate(-50%, 0) scale(0.8); }
+  to { opacity: 0; transform: translate(-50%, -12px) scale(1.4); }
 }
 
 @media (max-width: 560px) {

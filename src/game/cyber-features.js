@@ -417,15 +417,18 @@ export function initCyberFeatures(api) {
         <div class="cyber-switch-row">
           <div class="cyber-switch-info">
             <strong>三小只随机乱入互动（每小时 3 次）</strong>
-            <small>哈基米 / 做题🐲 / 大肥鱼每小时随机乱入 3 次，停留 2 分钟，鼠标摸头或拖拽互动满 5 次送随机礼物 🎁。</small>
+            <small>哈基米 / 做题🐲 / 大肥鱼每小时随机跑步乱入 3 次，四处乱看、捣蛋吐槽并停留 2 分钟，摸头或拎起互动满 5 次就甩个礼物跑掉 🎁。</small>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;">
+              <button type="button" class="arc-btn" data-pet-summon="" style="padding:3px 8px;font-size:11px;">🎲 随机召唤</button>
+              <button type="button" class="arc-btn" data-pet-summon="hakimi" style="padding:3px 8px;font-size:11px;">🐱 哈基米</button>
+              <button type="button" class="arc-btn" data-pet-summon="dragon" style="padding:3px 8px;font-size:11px;">🐲 做题🐲</button>
+              <button type="button" class="arc-btn" data-pet-summon="whale" style="padding:3px 8px;font-size:11px;">🐳 大肥鱼</button>
+            </div>
           </div>
-          <div style="display:flex;align-items:center;gap:8px;flex:none;">
-            <button type="button" class="arc-btn" data-pet-summon style="padding:5px 9px;font-size:11.5px;">🐾 召唤测试</button>
-            <button type="button" class="cyber-toggle" role="switch"
-              data-cyber-toggle="enablePetIntrusion"
-              aria-checked="${cyber.settings.enablePetIntrusion}"
-              aria-label="三小只随机乱入互动"></button>
-          </div>
+          <button type="button" class="cyber-toggle" role="switch"
+            data-cyber-toggle="enablePetIntrusion"
+            aria-checked="${cyber.settings.enablePetIntrusion}"
+            aria-label="三小只随机乱入互动"></button>
         </div>
         <div class="cyber-status-card" id="cyberMarketStatus">
           <div>状态：<b>${cyber.settings.autoClaimMarket ? '巡检运行中' : '已暂停'}</b> · 累计自动领包 <b>${cyber.autoClaimCount}</b></div>
@@ -1851,9 +1854,10 @@ export function initCyberFeatures(api) {
       return;
     }
 
-    if (event.target.closest('[data-pet-summon]')) {
+    const summonBtn = event.target.closest('[data-pet-summon]');
+    if (summonBtn) {
       dialog.close();
-      spawnPetIntrusion();
+      spawnPetIntrusion(summonBtn.dataset.petSummon || null);
       return;
     }
 
@@ -1953,41 +1957,107 @@ export function initCyberFeatures(api) {
     api.revealNewCard(person);
   }
 
-  // ===== 8. 三小只随机乱入互动（每小时随机 3 次，停留 2 分钟，仿 dsh-pet 摸头/拖拽送随机礼物） =====
+  // ===== 8. 三小只调皮捣蛋随机乱入（每小时 3 次，跑步入场 -> 满屏乱窜/张望/惊奇发现/捣蛋 -> 甩礼盒跑掉） =====
   const PET_ROSTER = [
     {
       id: 'hakimi',
       name: '哈基米 🐱',
       img: './assets/images/pet-hakimi.png',
-      greet: '顺手拍进来蹭点欧气！摸我或拎我玩 5 下就变出礼物 ✨',
-      pokes: ['诶嘿，手劲刚好，再摸一下！', '别光顾着撕卡包，也看看本喵嘛 ✨', '星星在发光，感觉要掉好东西了！'],
-      drags: ['哇！被拎起来啦，尾巴要晃晕了！', '放我下来，私藏礼物要抖出来啦！'],
-      bye: '好啦我去巡逻别的窗口咯，下回再带好东西来~',
-      ignored: '哼，两分钟都不理我，本喵先溜去吃小鱼干了！',
+      mischiefIcon: '🐾',
+      enterLines: [
+        '哒哒哒！霓虹星猫娘闪现乱入，顺手拍进来蹭点欧气 ✨',
+        '咻——溜进档案馆啦！别藏卡包，本喵鼻子灵着呢！',
+      ],
+      runLines: [
+        '左边看看右边蹿蹿，这地板滑溜溜的真好玩！',
+        '跑起来带风！抓住我摸 5 下就给你变魔术！',
+      ],
+      lookLines: [
+        '👀 东张西望…嗯？那堆卡包是不是在偷偷发光？',
+        '👀 左瞄右瞄…谁把炼丹炉的火调这么旺的！',
+      ],
+      discoverLines: (st) => [
+        `❗ 哇塞！你都 ${st.lv} 级、开了 ${st.draws} 包啦？顺手拍一爪测测欧气浓度！`,
+        st.urShatters > 0
+          ? `❗ 嗅到了 ${st.urShatters} 张 UR 碎闪的味道！壕无人性，借本喵蹭蹭光！`
+          : `❗ 发现新大陆！图鉴收了 ${st.cards} 张卡，离 UR 碎闪就差临门一脚啦！`,
+      ],
+      mischiefLines: [
+        '🐾 哈基米顺手拍屏实测！这波玄学加持，下包必出彩光！',
+        '🐾 猫言猫语启动：量子力学测不准，但本喵拍下去必不亏！',
+      ],
+      pokes: ['诶嘿！摸耳根手劲刚好，再来一下 ✨', '别光顾着撕包，本喵尾巴都要摇成螺旋桨啦！', '星星充能中…感觉马上要炸出好东西！'],
+      drags: ['哇呀！怎么顺手把猫拎半空啦，尾巴要晃晕了！', '放我下来放我下来，兜里藏的礼盒要抖出来啦！'],
+      throwLine: '接稳啦！本喵甩个闪亮大礼盒，撒腿先溜咯 💨✨',
+      ignored: '哼！两分钟都不理本喵，踩个猫爪印溜去吃小鱼干咯 💨',
     },
     {
       id: 'dragon',
       name: '做题🐲',
       img: './assets/images/pet-dragon.png',
-      greet: '呜…刚算完题头好痛，摸摸龙角陪我玩 5 下就分你礼物…',
-      pokes: ['唔…龙角不能乱捏啦！好吧再让你摸一下…', '题牌借你挡挡非气，快收好！', '感觉好多了，礼物正在打包中…'],
-      drags: ['呜哇不要拽着龙翅膀拎我啊！！', '救命！题牌要掉地上了！'],
-      bye: '礼物送完我回去赶工画图啦，有需要再喊我！',
-      ignored: '呜…都没人理小龙，抱着题牌灰溜溜飞走了…',
+      mischiefIcon: '📐',
+      enterLines: [
+        '呼哧呼哧…刚画完图跑过来串门！别催稿啦让我喘口气 🐲',
+        '哒哒哒！小白龙抱着题牌冲进来了，听说这里能赌碎闪？！',
+      ],
+      runLines: [
+        '扑棱扑棱小龙翼！在页面里巡逻一圈找灵感～',
+        '呜哇脚滑了！抱着题牌差点撞到卡包堆！',
+      ],
+      lookLines: [
+        '👀 龙眼扫描中…这届档案馆的界面排版居然还挺工整！',
+        '👀 左看右看…让我算算你今天抽卡的期望方差！',
+      ],
+      discoverLines: (st) => [
+        `❗ 震惊龙角！你都 ${st.lv} 级了？！按贝叶斯后验推算，今天必出货！`,
+        st.urShatters > 0
+          ? `❗ 发现 ${st.urShatters} 张链上 UR 碎闪！这 SHA-256 哈希漂亮得像满分压轴题！`
+          : `❗ 惊奇发现！你已经集齐 ${st.cards} 张历史人物，本龙给你画个必胜符！`,
+      ],
+      mischiefLines: [
+        '📐 龙言龙语咏唱：设碎闪概率 p→1，由夹逼定理得下一炉必出大货！',
+        '📝 拿金毛笔在屏幕上画个欧气结界！算错了不许捏龙角！',
+      ],
+      pokes: ['唔…龙角不能乱摸啦！好吧再让你揉一下…', '别戳我题牌，里面夹着给你的秘密礼物呢！', '呜呜好痒，礼物快被你摸出来了！'],
+      drags: ['呜哇不要拽着龙翅膀拎起来啊！！恐高症要犯了！', '救命救命！金毛笔和题牌要掉地上啦！'],
+      throwLine: '拿着这个礼物别追我！本龙甩完礼盒光速回工位画图咯 💨🐲',
+      ignored: '呜…都没人搭理小白龙，抱紧题牌委屈巴巴飞走咯 💨',
     },
     {
       id: 'whale',
       name: '大肥鱼 🐳',
       img: './assets/images/pet-whale.png',
-      greet: '干饭路过！戳我或拎我玩 5 下，分你一碗私藏卡包 🍚',
-      pokes: ['嘿嘿，吃饱饱摸肚子最舒服啦！', '就一碗…不对，再多送你点好东西！', '鲸尾摇呀摇，欧气马上到 🐳'],
-      drags: ['哎呀碗里的米饭要撒啦！', '大肥鱼很沉的，居然真的拎起来了！'],
-      bye: '干完这碗继续去巡海咯，下次见~',
-      ignored: '饭都凉啦还不理我，大肥鱼先游走干饭去咯！',
+      mischiefIcon: '🍚',
+      enterLines: [
+        '啪嗒啪嗒！干饭鲸鱼女仆端着大白饭冲进画面啦 🍚🐳',
+        '噗通！刚从深海游上来串门，带了个神秘小礼盒哦～',
+      ],
+      runLines: [
+        '甩着大鲸尾蹦蹦跳跳！米饭一粒都不能洒！',
+        '深海战略巡航启动！在屏幕上左右横跳～',
+      ],
+      lookLines: [
+        '👀 东瞧西看…这里有没有藏着好吃的小零食呀？',
+        '👀 盯着卡包托盘流口水…看起来好像很香！',
+      ],
+      discoverLines: (st) => [
+        `❗ 哇哦！居然已经开了 ${st.draws} 包！干饭人佩服你的手速 🍚`,
+        st.urShatters > 0
+          ? `❗ 哇！闪闪发光的 ${st.urShatters} 张 UR 碎闪，亮得像深海夜明珠！`
+          : `❗ 新发现！${st.lv} 级大馆长，再陪我玩几下就分你私藏好包！`,
+      ],
+      mischiefLines: [
+        '🍚 鲸言鲸语：干饭不积极，抽卡有问题！先干一碗热乎白米饭！',
+        '🫧 咕噜咕噜吹出一串欧气大泡泡，戳破就能沾好运 🐳',
+      ],
+      pokes: ['嘿嘿，吃饱饱被摸头最舒服啦～', '就一碗…不对，再多送你一份大礼！', '鲸尾摇呀摇，礼盒丝带马上解开啦 🐳'],
+      drags: ['哎呀呀！碗里热乎乎的大白饭要撒出来啦！', '大肥鱼很有分量的，居然真被你单手拎起来了！'],
+      throwLine: '接好大肥鱼甩出的神秘礼盒！干完这碗本鲸游走咯 💨🐳',
+      ignored: '饭都要凉啦还不理我，大肥鱼摆摆尾巴游回深海咯 💨',
     },
   ];
 
-  let activePet = null; // { el, timer, pet, interactions, endAt, claimed }
+  let activePet = null; // { el, timer, aiTimer, pet, interactions, endAt, claimed, dragging, busy }
   let petHourKey = '';
   let petSchedule = [];
 
@@ -1997,7 +2067,6 @@ export function initCyberFeatures(api) {
     if (petHourKey === key) return;
     petHourKey = key;
     const hourStart = new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), 0, 0, 0).getTime();
-    // 在当前小时的 3 个 20 分钟区间各随机生成 1 个乱入时间点（共 3 次/小时）
     petSchedule = [0, 1, 2].map((slot) => {
       const slotStart = hourStart + slot * 20 * 60 * 1000;
       const offset = Math.floor((2 + Math.random() * 16) * 60 * 1000);
@@ -2019,25 +2088,79 @@ export function initCyberFeatures(api) {
     }
   }
 
-  function dismissPet(message) {
-    if (!activePet) return;
-    const { el, timer } = activePet;
-    clearInterval(timer);
-    if (message) {
-      const b = el.querySelector('.cyber-pet-bubble');
-      if (b) b.textContent = message;
+  function setPetActionClass(el, cls) {
+    el.classList.remove('pet-running', 'pet-looking', 'pet-discover', 'pet-mischief', 'pet-throwing', 'pet-poked');
+    if (cls) {
+      void el.offsetWidth;
+      el.classList.add(cls);
     }
+  }
+
+  function spawnPetFx(avatarWrap, emoji, isDust = false) {
+    const fx = document.createElement('span');
+    fx.className = isDust ? 'cyber-pet-dust' : 'cyber-pet-fx';
+    fx.textContent = emoji;
+    avatarWrap.appendChild(fx);
+    setTimeout(() => fx.remove(), isDust ? 560 : 960);
+  }
+
+  function escapePetOffscreen(message, throwGiftFirst = false, onGiftLand = null) {
+    if (!activePet) return;
+    const state = activePet;
+    const { el } = state;
+    clearInterval(state.timer);
+    clearInterval(state.aiTimer);
     activePet = null;
-    setTimeout(() => {
-      el.classList.add('leaving');
-      setTimeout(() => el.remove(), 380);
-    }, 900);
+
+    const bubble = el.querySelector('.cyber-pet-bubble');
+    if (bubble && message) bubble.textContent = message;
+
+    const doRunAway = () => {
+      const rect = el.getBoundingClientRect();
+      const goRight = rect.left + rect.width / 2 >= window.innerWidth / 2;
+      el.style.setProperty('--pet-dir', goRight ? '1' : '-1');
+      setPetActionClass(el, 'pet-running');
+      el.classList.remove('moving');
+      el.classList.add('escaping');
+      const avatarWrap = el.querySelector('.cyber-pet-avatar-wrap');
+      if (avatarWrap) spawnPetFx(avatarWrap, '💨', true);
+      el.style.left = `${goRight ? window.innerWidth + 120 : -280}px`;
+      setTimeout(() => el.remove(), 1000);
+    };
+
+    if (throwGiftFirst) {
+      setPetActionClass(el, 'pet-throwing');
+      const rect = el.getBoundingClientRect();
+      const gift = document.createElement('div');
+      gift.className = 'cyber-flying-gift';
+      gift.textContent = '🎁';
+      gift.style.left = `${Math.round(rect.left + rect.width / 2 - 18)}px`;
+      gift.style.top = `${Math.round(rect.top + 64)}px`;
+      gift.style.transform = 'scale(0.6) rotate(0deg)';
+      document.body.appendChild(gift);
+
+      void gift.offsetWidth;
+      gift.style.left = `${Math.round(window.innerWidth / 2 - 18)}px`;
+      gift.style.top = `${Math.round(window.innerHeight * 0.44)}px`;
+      gift.style.transform = 'scale(1.35) rotate(540deg)';
+
+      setTimeout(() => {
+        gift.remove();
+        onGiftLand?.();
+        setTimeout(doRunAway, 350);
+      }, 840);
+    } else {
+      setTimeout(doRunAway, 750);
+    }
   }
 
   function claimPetGift() {
     if (!activePet || activePet.claimed) return;
     activePet.claimed = true;
     const cyber = ensureCyber();
+    const petName = activePet.pet.name;
+    const throwLine = activePet.pet.throwLine;
+
     const r = Math.random() * 100;
     let rewardText = '';
     let fxTier = 2;
@@ -2059,28 +2182,47 @@ export function initCyberFeatures(api) {
     }
     api.storeSave();
     syncToolbarState();
-    api.playPackRewardFx(fxTier, activePet.el);
-    showToast(`${activePet.pet.name} 送了你礼物：${rewardText}`, fxTier >= 3 ? 'foil' : '');
-    dismissPet(activePet.pet.bye);
+
+    escapePetOffscreen(throwLine, true, () => {
+      api.playPackRewardFx(fxTier);
+      showToast(`${petName} 甩来礼物：${rewardText}`, fxTier >= 3 ? 'foil' : '');
+    });
   }
 
   function spawnPetIntrusion(forceId = null) {
-    if (activePet) return;
+    if (activePet) {
+      // 如果已有乱入中且手动召唤了别的，先清理旧的
+      if (!forceId) return;
+      clearInterval(activePet.timer);
+      clearInterval(activePet.aiTimer);
+      activePet.el.remove();
+      activePet = null;
+    }
     const pet = forceId
       ? (PET_ROSTER.find((p) => p.id === forceId) || PET_ROSTER[0])
       : PET_ROSTER[Math.floor(Math.random() * PET_ROSTER.length)];
 
     const NEED = 5;
-    const DURATION_MS = 2 * 60 * 1000; // 停留 2 分钟
+    const DURATION_MS = 2 * 60 * 1000;
     const endAt = Date.now() + DURATION_MS;
+
+    const fromLeft = Math.random() < 0.5;
+    const startX = fromLeft ? -230 : window.innerWidth + 40;
+    const targetX = fromLeft
+      ? Math.max(24, Math.min(180, window.innerWidth * 0.14))
+      : Math.max(24, window.innerWidth - 260);
+    const startY = Math.max(96, Math.min(window.innerHeight - 310, Math.round(window.innerHeight * (0.34 + Math.random() * 0.25))));
 
     const el = document.createElement('div');
     el.className = 'cyber-pet-stage';
     el.id = 'cyberPetStage';
+    el.style.left = `${startX}px`;
+    el.style.top = `${startY}px`;
+    el.style.setProperty('--pet-dir', fromLeft ? '1' : '-1');
     el.innerHTML = `
-      <div class="cyber-pet-bubble">${api.safe(pet.greet)}</div>
-      <div class="cyber-pet-avatar-wrap" title="点击摸头 / 按住拖拽互动">
-        <img class="cyber-pet-img" src="${pet.img}" alt="${api.safe(pet.name)}" draggable="false">
+      <div class="cyber-pet-bubble">${api.safe(pet.enterLines[Math.floor(Math.random() * pet.enterLines.length)])}</div>
+      <div class="cyber-pet-avatar-wrap" title="点击摸头 / 按住拖拽拎起互动">
+        <div class="cyber-pet-flip"><img class="cyber-pet-img" src="${pet.img}" alt="${api.safe(pet.name)}" draggable="false"></div>
       </div>
       <div class="cyber-pet-hud">
         <div class="cyber-pet-hud-top">
@@ -2097,7 +2239,7 @@ export function initCyberFeatures(api) {
     document.body.appendChild(el);
     api.sfx('fav');
 
-    const state = { el, pet, interactions: 0, endAt, claimed: false, timer: 0 };
+    const state = { el, pet, interactions: 0, endAt, claimed: false, dragging: false, timer: 0, aiTimer: 0 };
     activePet = state;
 
     const bubble = el.querySelector('.cyber-pet-bubble');
@@ -2107,20 +2249,77 @@ export function initCyberFeatures(api) {
     const pokeBtn = el.querySelector('[data-pet-poke]');
     const claimBtn = el.querySelector('[data-pet-claim]');
 
+    // 1. 跑步冲入画面！
+    setPetActionClass(el, 'pet-running');
+    spawnPetFx(avatarWrap, '💨', true);
+    requestAnimationFrame(() => {
+      el.classList.add('moving');
+      el.style.left = `${Math.round(targetX)}px`;
+    });
+    setTimeout(() => {
+      if (activePet === state && !state.dragging && !state.claimed) {
+        setPetActionClass(el, 'pet-looking');
+        bubble.textContent = pet.lookLines[Math.floor(Math.random() * pet.lookLines.length)];
+      }
+    }, 1550);
+
+    // 2. 自主调皮捣蛋状态机（每 4.6 秒自动换一个动作：乱跑 / 四处张望 / 惊奇发现 / 专属捣蛋）
+    function runAutonomousBehavior() {
+      if (activePet !== state || state.dragging || state.claimed) return;
+      const save = api.getSave();
+      const st = {
+        lv: save.level?.lv || 1,
+        draws: save.draws || 0,
+        cards: save.keys?.length || 0,
+        urShatters: (save.cyber?.chain || []).filter((b) => b.tier === 4).length,
+      };
+      const actions = ['run', 'look', 'discover', 'mischief'];
+      const act = actions[Math.floor(Math.random() * actions.length)];
+
+      if (act === 'run') {
+        const curLeft = parseFloat(el.style.left) || targetX;
+        // 尽量挑左右两侧巡逻，不死堵正中间卡包
+        const preferRight = curLeft < window.innerWidth / 2;
+        const nx = preferRight
+          ? Math.max(24, window.innerWidth - 260 - Math.random() * 140)
+          : Math.max(24, 24 + Math.random() * 140);
+        const ny = Math.max(84, Math.min(window.innerHeight - 310, Math.round(90 + Math.random() * (window.innerHeight - 400))));
+        el.style.setProperty('--pet-dir', nx >= curLeft ? '1' : '-1');
+        setPetActionClass(el, 'pet-running');
+        el.classList.add('moving');
+        el.style.left = `${Math.round(nx)}px`;
+        el.style.top = `${Math.round(ny)}px`;
+        spawnPetFx(avatarWrap, '💨', true);
+        bubble.textContent = pet.runLines[Math.floor(Math.random() * pet.runLines.length)];
+        setTimeout(() => {
+          if (activePet === state && !state.dragging && !state.claimed) setPetActionClass(el, '');
+        }, 1500);
+      } else if (act === 'look') {
+        setPetActionClass(el, 'pet-looking');
+        spawnPetFx(avatarWrap, '👀');
+        bubble.textContent = pet.lookLines[Math.floor(Math.random() * pet.lookLines.length)];
+      } else if (act === 'discover') {
+        setPetActionClass(el, 'pet-discover');
+        spawnPetFx(avatarWrap, '❗✨');
+        const lines = pet.discoverLines(st);
+        bubble.textContent = lines[Math.floor(Math.random() * lines.length)];
+      } else {
+        setPetActionClass(el, 'pet-mischief');
+        spawnPetFx(avatarWrap, pet.mischiefIcon);
+        bubble.textContent = pet.mischiefLines[Math.floor(Math.random() * pet.mischiefLines.length)];
+      }
+    }
+
+    state.aiTimer = setInterval(runAutonomousBehavior, 4600);
+
     function bumpInteraction(mode) {
-      if (!activePet || state.claimed) return;
+      if (activePet !== state || state.claimed) return;
       state.interactions = Math.min(NEED, state.interactions + 1);
       api.sfx('tick');
       const lines = mode === 'drag' ? pet.drags : pet.pokes;
       bubble.textContent = lines[Math.floor(Math.random() * lines.length)];
-      el.classList.remove('pet-poked');
-      void el.offsetWidth;
-      el.classList.add('pet-poked');
-      const heart = document.createElement('span');
-      heart.className = 'cyber-pet-heart';
-      heart.textContent = mode === 'drag' ? '✨' : '💛';
-      avatarWrap.appendChild(heart);
-      setTimeout(() => heart.remove(), 860);
+      setPetActionClass(el, 'pet-poked');
+      spawnPetFx(avatarWrap, mode === 'drag' ? '✨' : '💛');
 
       const pct = Math.min(100, Math.round((state.interactions / NEED) * 100));
       barFill.style.width = `${pct}%`;
@@ -2128,42 +2327,42 @@ export function initCyberFeatures(api) {
       if (state.interactions >= NEED) {
         pokeBtn.hidden = true;
         claimBtn.hidden = false;
-        bubble.textContent = '互动满啦！快点「🎁 收下礼物」领走我的随机大礼！';
+        bubble.textContent = '玩够啦玩够啦！快点「🎁 收下礼物」，我要甩出礼盒开溜咯！';
       }
     }
 
     // 仿 dsh-pet 拖拽拎起 & 点击摸头
-    let dragging = false, moved = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
+    let moved = false, startXPos = 0, startYPos = 0, origLeft = 0, origTop = 0;
     avatarWrap.addEventListener('pointerdown', (e) => {
-      dragging = true;
+      state.dragging = true;
       moved = false;
-      startX = e.clientX;
-      startY = e.clientY;
+      startXPos = e.clientX;
+      startYPos = e.clientY;
       const rect = el.getBoundingClientRect();
       origLeft = rect.left;
       origTop = rect.top;
+      el.classList.remove('moving');
       avatarWrap.setPointerCapture(e.pointerId);
     });
     avatarWrap.addEventListener('pointermove', (e) => {
-      if (!dragging) return;
-      const dx = e.clientX - startX;
-      const dy = e.clientY - startY;
+      if (!state.dragging) return;
+      const dx = e.clientX - startXPos;
+      const dy = e.clientY - startYPos;
       if (!moved && Math.hypot(dx, dy) > 8) {
         moved = true;
+        setPetActionClass(el, '');
         el.classList.add('pet-dragging');
-        el.style.right = 'auto';
-        el.style.bottom = 'auto';
       }
       if (moved) {
-        const nx = Math.max(8, Math.min(window.innerWidth - 228, origLeft + dx));
-        const ny = Math.max(8, Math.min(window.innerHeight - 230, origTop + dy));
+        const nx = Math.max(8, Math.min(window.innerWidth - 230, origLeft + dx));
+        const ny = Math.max(8, Math.min(window.innerHeight - 240, origTop + dy));
         el.style.left = `${nx}px`;
         el.style.top = `${ny}px`;
       }
     });
     avatarWrap.addEventListener('pointerup', () => {
-      if (!dragging) return;
-      dragging = false;
+      if (!state.dragging) return;
+      state.dragging = false;
       el.classList.remove('pet-dragging');
       bumpInteraction(moved ? 'drag' : 'poke');
     });
@@ -2174,7 +2373,7 @@ export function initCyberFeatures(api) {
     state.timer = setInterval(() => {
       const leftMs = state.endAt - Date.now();
       if (leftMs <= 0) {
-        dismissPet(pet.ignored);
+        escapePetOffscreen(pet.ignored, false);
         return;
       }
       const sec = Math.ceil(leftMs / 1000);
