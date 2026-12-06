@@ -4168,3 +4168,57 @@ dialog.cyber-wide-dialog {
   background: linear-gradient(180deg, #fff5dc, #f4dca6) !important;
   color: #553108;
 }
+
+/* ===== 游戏王 MD 镜碎（左卡 Canvas 程序化碎裂水晶 + CSS 追光） ===== */
+.card.cyber-foil-shatter.has-md-foil .portrait::before,
+.card.cyber-foil-shatter.has-md-foil .portrait::after,
+.card.cyber-foil-shatter.has-md-foil .card-inner::before,
+.card.cyber-foil-shatter.has-md-foil .card-inner::after,
+.binder-card.cyber-foil-shatter.has-md-foil::before,
+.binder-card.cyber-foil-shatter.has-md-foil::after {
+  display: none !important;
+}
+
+.md-foil-host {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none !important;
+}
+
+.md-foil-host canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none !important;
+  opacity: 0.78;
+}
+
+.md-foil-host .md-foil-tint {
+  mix-blend-mode: overlay;
+}
+
+.md-foil-host .md-foil-lit {
+  mix-blend-mode: screen;
+}
+
+.md-foil-glare {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none !important;
+  clip-path: inset(0 0 calc(100% - var(--md-art-h, 190px)) 0 round 14px 14px 0 0);
+  mix-blend-mode: soft-light;
+  opacity: 0.78;
+  background: radial-gradient(
+    240px 240px at var(--mx, 50%) var(--my, 30%),
+    rgba(255, 255, 255, 0.96),
+    rgba(255, 255, 255, 0) 72%
+  );
+}

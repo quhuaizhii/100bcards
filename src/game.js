@@ -12,6 +12,7 @@ import { createSaveStorage } from './game/save-storage.js';
 import { encodeArchive, decodeArchive, ARCHIVE_FORMAT, ARCHIVE_VERSION } from './game/archive-code.js';
 import { defaultCyberState, normalizeCyberState, foilBadgeMarkup, serialFlipMarkup, foilClassName, initCyberFeatures } from './game/cyber-features.js';
 import { getAffixById } from './game/breakthrough.js';
+import { attachMdFoilToCard, attachMdFoilToBinderCards } from './game/md-foil.js';
 import { initRaceRoom } from './game/race-room.js';
 
 (async()=>{
@@ -4625,6 +4626,7 @@ function renderPerson(p,source,animate=false,cue=null){
   byId('shareRow').hidden=source!=='binder'||isNamesakeCard(personKey(p));
   favoriteState();counters();show('result');
   fitCardText();
+  requestAnimationFrame(()=>attachMdFoilToCard(card));
   if(!batchOpening)byId('personName').focus({preventScroll:true});
   setupTwinkles();
   ctaRow.classList.toggle('waiting',reveal);
@@ -5473,6 +5475,7 @@ function renderBinder(){
     </article>`;
   }).join(''));
   list.querySelectorAll('canvas').forEach((canvas,i)=>portrait(canvas,people[i]));
+  requestAnimationFrame(()=>attachMdFoilToBinderCards(list));
 }
 function showBinder(){
   renderBinder();show('binder');
