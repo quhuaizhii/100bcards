@@ -2650,7 +2650,11 @@ function paintLabel(canvas,back,flatGlobe,packKey=pack3d.packKey){
   ctx.setTransform(s,0,0,s,0,0);
   if(isCustomFx&&fxPackCoverImg.complete&&fxPackCoverImg.naturalWidth>0){
     ctx.drawImage(fxPackCoverImg,0,0,104,150);
-    if(kindName==='fxHigh'){
+    if(kindName==='shatterHigh'){
+      const g=ctx.createLinearGradient(0,0,104,150);
+      g.addColorStop(0,'rgba(255,228,118,.34)');g.addColorStop(0.5,'rgba(110,248,255,.22)');g.addColorStop(1,'rgba(255,96,204,.30)');
+      ctx.fillStyle=g;ctx.fillRect(0,0,104,150);
+    }else if(kindName==='fxHigh'){
       const g=ctx.createLinearGradient(0,0,104,150);
       g.addColorStop(0,'rgba(255,214,96,.24)');g.addColorStop(0.5,'rgba(255,176,40,.08)');g.addColorStop(1,'rgba(180,90,20,.28)');
       ctx.fillStyle=g;ctx.fillRect(0,0,104,150);
@@ -4269,7 +4273,11 @@ const SSR_EFFECT_END=8400,UR_EFFECT_END=10200;
 function ceremony(person,cue=null){
   const play=(effect,tier)=>sfx(effect,tier,cue);
   const tier=person.tier,colors=TIER_COLORS[tier],at=(ms,run)=>revealTimers.push(setTimeout(run,ms));
-  at(REVEAL_DONE[tier],()=>{ctaRow.classList.remove('waiting');if(resultSource!=='batch'&&!revealQueue.length)checkTrophies();});
+  at(REVEAL_DONE[tier],()=>{
+    if(cue&&tier>=3&&batchOpening){pauseBatchForManualInspect();return;}
+    ctaRow.classList.remove('waiting');
+    if(resultSource!=='batch'&&!revealQueue.length)checkTrophies();
+  });
   const present=()=>{
     cardStage.classList.remove('stack-pending');
     cardStage.classList.add('lit');
@@ -4391,7 +4399,7 @@ function canBatchOpen(){
 }
 function updateBatchButton(){batchButton.hidden=!canBatchOpen();}
 const batchStopButton=byId('batchStopButton');
-let batchOpening=false,batchPack=null,batchName='',batchPacksLeft=0,batchShown=0,batchTimer=0,batchCue=null,batchStopAfter=null;
+let batchOpening=false,batchWaitingManual=false,batchPack=null,batchName='',batchPacksLeft=0,batchShown=0,batchTimer=0,batchCue=null,batchStopAfter=null;
 function paintBatchStop(){
   batchStopButton.hidden=!batchOpening;
   batchStopButton.disabled=batchStopAfter!==null;
@@ -4849,7 +4857,7 @@ function collectCard(who,queue,sim=false){
   if(!save.keys.includes(key))save.keys.push(key);
   if(!sim&&typeof cyberController!=='undefined'){
     const pk=String(save.pending?.pack||'');
-    if(pk.startsWith('shatter:')){
+    if(pk.startsWith('shatter:')||pk.startsWith('shatterHigh:')){
       if(save.cyber?.foils?.[key]!=='shatter')cyberController?.mintShatterForCard?.(who,key);
     }else if(pk.startsWith('fxAll:')||pk.startsWith('fxHigh:')){
       cyberController?.rollFoilForPack?.(who,key);
@@ -5278,6 +5286,7 @@ function clearBatchPlayback(){
 function stopBatch(){
   clearBatchPlayback();
   batchOpening=false;
+  batchWaitingManual=false;
   batchPack=null;
   batchName='';
   batchPacksLeft=0;
@@ -5291,8 +5300,19 @@ function stopBatch(){
     ctaRow.classList.remove('waiting');
   }
 }
+function pauseBatchForManualInspect(){
+  if(!batchOpening||screen!=='result'||resultSource!=='batch')return;
+  clearBatchPlayback();
+  batchWaitingManual=true;
+  card.inert=false;
+  byId('favoriteButton').disabled=false;
+  ctaRow.hidden=false;
+  ctaRow.classList.remove('waiting');
+  updateAgain('home');
+}
 function batchVisualFinished(cue,quick=false){
   if(batchCue!==cue||!batchOpening)return;
+  if(viewed&&viewed.tier>=3){pauseBatchForManualInspect();return;}
   cue.visualFinished=true;
   cue.quick=quick;
   if(!cue.waiting&&!document.hidden){
@@ -5302,6 +5322,7 @@ function batchVisualFinished(cue,quick=false){
 }
 function waitForBatchCue(cue){
   if(batchCue!==cue||!batchOpening||!cue.finished||cue.context.state!=='running')return;
+  if(viewed&&viewed.tier>=3){pauseBatchForManualInspect();return;}
   const {context}=cue;
   cue.waiting=true;
   const stopWatching=()=>{
@@ -5319,11 +5340,13 @@ function waitForBatchCue(cue){
   cue.finished.then(()=>{
     if(batchCue!==cue||!cue.waiting)return;
     stopWatching();cue.waiting=false;
+    if(viewed&&viewed.tier>=3){pauseBatchForManualInspect();return;}
     advanceBatch();
   });
 }
 function presentBatchCard(person){
   clearBatchPlayback();
+  batchWaitingManual=false;
   batchCue={sources:[],end:0,finished:null,visualFinished:false,waiting:false};
   renderPerson(person,'batch',true,batchCue);
 }
@@ -5575,7 +5598,7 @@ function renderCardStack(total,faceDown=false){
 }
 
 function canAdvanceResult(){
-  return screen==='result'&&resultSource!=='binder'&&!batchOpening&&!dialog.open&&
+  return screen==='result'&&resultSource!=='binder'&&(!batchOpening||batchWaitingManual)&&!dialog.open&&
     !ctaRow.classList.contains('waiting')&&!cardStage.classList.contains('advancing');
 }
 function resetCardSwipe(settle=false){
@@ -5585,7 +5608,7 @@ function resetCardSwipe(settle=false){
 }
 async function advanceResult(direction=-1){
   if(!canAdvanceResult())return;
-  if(!revealQueue.length&&resultSource!=='home'){sfx('tick');prepareNext();return;}
+  if(!revealQueue.length&&resultSource!=='home'&&!(batchWaitingManual&&batchOpening)){sfx('tick');prepareNext();return;}
   cardStage.classList.add('advancing');
   sfx(revealQueue.length?'flip':'tick');
   try{
@@ -5608,6 +5631,12 @@ async function advanceResult(direction=-1){
         endCeremony();
         show('home');
         resume();
+      }else if(batchWaitingManual&&batchOpening){
+        batchWaitingManual=false;
+        card.inert=true;
+        byId('favoriteButton').disabled=true;
+        ctaRow.hidden=true;
+        advanceBatch();
       }else if(revealQueue.length)renderPerson(revealQueue.shift(),'home',true);
       else prepareNext();
     }
@@ -7580,7 +7609,7 @@ fitTitle();
 fitDock();
 
 // 初始化赛博扩展（功能开关面板、市场倒计时自动领包、欧皇弹幕、赛博炼丹炉、3v3 斗兽场、奖杯发包、全收集里程碑）
-const RANDOM_REWARD_POOL = Object.keys(PACK_KINDS).filter((k) => k !== 'past' && k !== 'namesake' && k !== 'gold' && k !== 'shatter' && k !== 'fxAll' && k !== 'fxHigh');
+const RANDOM_REWARD_POOL = Object.keys(PACK_KINDS).filter((k) => k !== 'past' && k !== 'namesake' && k !== 'gold' && k !== 'shatter' && k !== 'shatterHigh' && k !== 'fxAll' && k !== 'fxHigh');
 const ERA_MILESTONE_LABELS = ['远古时代', '古代时代', '中世纪', '近代时代', '现代时代'];
 const HISTORICAL_MILESTONE_SETS = (() => {
   const byEra = Array.from({ length: 5 }, () => new Set());

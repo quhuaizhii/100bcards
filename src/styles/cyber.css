@@ -1,6 +1,6 @@
 /* 人类档案馆统一美术风格：底栏一排对齐、欧皇速报弹幕、功能开关、炼丹炉、3v3 斗兽场与闪卡镀膜 */
 
-/* ===== 1. 底部主导航栏：8 项一字排开，完全沿用原版暖米纸张样式 ===== */
+/* ===== 1. 底部主导航栏：按按钮数量动态均匀排布，沿用原版暖米纸张样式 ===== */
 #sharedDock,
 .shared-dock {
   max-width: 720px !important;
@@ -8,7 +8,10 @@
 
 .shared-dock .home-entries,
 .home-entries {
-  grid-template-columns: repeat(8, minmax(0, 1fr)) !important;
+  display: grid !important;
+  grid-auto-flow: column !important;
+  grid-auto-columns: minmax(0, 1fr) !important;
+  grid-template-columns: none !important;
   gap: 2px !important;
 }
 
@@ -3111,7 +3114,9 @@ dialog.cyber-wide-dialog {
   }
   .shared-dock .home-entries,
   .home-entries {
-    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    grid-auto-flow: column !important;
+    grid-auto-columns: minmax(0, 1fr) !important;
+    grid-template-columns: none !important;
     gap: 1px !important;
   }
   .shared-dock .entry,

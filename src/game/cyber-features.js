@@ -1752,9 +1752,11 @@ export function initCyberFeatures(api) {
 
   const BOX_PRIZES = [
     { id: 'forge', weight: 1, cls: 'r-gold', icon: '💎', label: '定向铸造碎闪资格 ×1' },
+    { id: 'shatterHigh', weight: 2, cls: 'r-gold', icon: '💠', label: '高阶碎闪卡包 ×1' },
+    { id: 'fxHigh', weight: 5, cls: 'r-gold', icon: '🌟', label: '高阶特效包 ×1' },
     { id: 'fxAll', weight: 9, cls: 'r-purple', icon: '✨', label: '全稀有度特效包 ×1' },
     { id: 'rand2', weight: 25, cls: 'r-blue', icon: '🎁', label: '随机卡包 ×2' },
-    { id: 'rand1', weight: 65, cls: 'r-common', icon: '📦', label: '随机卡包 ×1' },
+    { id: 'rand1', weight: 58, cls: 'r-common', icon: '📦', label: '随机卡包 ×1' },
   ];
 
   function rollBoxPrize() {
@@ -1789,7 +1791,7 @@ export function initCyberFeatures(api) {
                 <strong>🎁 神秘道具盒子</strong>
                 <span class="bag-item-count">×${cyber.bag.boxes}</span>
               </div>
-              <small style="display:block;margin-top:6px;color:var(--arc-ink-2);font-size:12px;line-height:1.45;">来源：炼丹合卡 5% 掉落 / 每张 UR 碎闪卡每天产 1 个。<br>概率：1% 定向铸造碎闪资格 · 9% 全稀有度特效包 · 25% 随机2包 · 65% 随机1包。</small>
+              <small style="display:block;margin-top:6px;color:var(--arc-ink-2);font-size:12px;line-height:1.45;">来源：炼丹合卡 5% 掉落 / 每张 UR 碎闪卡每天产 1 个。<br>概率：1% 定向铸造碎闪资格 · 2% 高阶碎闪卡包 · 5% 高阶特效包 · 9% 全稀有度特效包 · 25% 随机2包 · 58% 随机1包。</small>
             </div>
             <div class="bag-item-actions bag-dual-actions">
               <button type="button" class="arc-btn seal" data-bag-open-box="1" ${cyber.bag.boxes <= 0 || boxSpinning ? 'disabled' : ''}>${boxSpinning ? '抽奖中…' : '开 1 个'}</button>
@@ -1850,9 +1852,11 @@ export function initCyberFeatures(api) {
     cyber.bag.opened += count;
 
     // 批量结算并记录最高稀有度奖项作为 CS:GO 滚轮终点展示
-    const priority = { forge: 4, fxAll: 3, rand2: 2, rand1: 1 };
+    const priority = { forge: 6, shatterHigh: 5, fxHigh: 4, fxAll: 3, rand2: 2, rand1: 1 };
     let bestWinner = BOX_PRIZES[BOX_PRIZES.length - 1];
     let forgeGot = 0;
+    let shatterHighGot = 0;
+    let fxHighGot = 0;
     let fxAllGot = 0;
     let randPackTotal = 0;
     const sampleNames = [];
@@ -1863,6 +1867,12 @@ export function initCyberFeatures(api) {
       if (w.id === 'forge') {
         forgeGot += 1;
         cyber.milestones.tokens = (cyber.milestones.tokens || 0) + 1;
+      } else if (w.id === 'shatterHigh') {
+        shatterHighGot += 1;
+        api.grantSpecificPack('shatterHigh:1', 1);
+      } else if (w.id === 'fxHigh') {
+        fxHighGot += 1;
+        api.grantSpecificPack('fxHigh:1', 1);
       } else if (w.id === 'fxAll') {
         fxAllGot += 1;
         api.grantSpecificPack('fxAll:1', 1);
@@ -1879,6 +1889,8 @@ export function initCyberFeatures(api) {
 
     const parts = [];
     if (forgeGot > 0) parts.push(`💎 定向铸造碎闪资格 ×${forgeGot}`);
+    if (shatterHighGot > 0) parts.push(`💠 高阶碎闪卡包 ×${shatterHighGot}`);
+    if (fxHighGot > 0) parts.push(`🌟 高阶特效包 ×${fxHighGot}`);
     if (fxAllGot > 0) parts.push(`✨ 全稀有度特效包 ×${fxAllGot}`);
     if (randPackTotal > 0) parts.push(`📦 随机卡包 ×${randPackTotal}${count === 1 && sampleNames.length ? `（${sampleNames.join('、')}）` : ''}`);
     const extra = count > 1 ? `共开启 ${count} 个盒子汇总：${parts.join(' · ')}` : parts.join(' · ');
@@ -1926,9 +1938,9 @@ export function initCyberFeatures(api) {
     setTimeout(() => {
       boxSpinning = false;
       lastBoxPrize = { ...displayWinner, extra };
-      api.playPackRewardFx(bestWinner.id === 'forge' ? 4 : bestWinner.id === 'fxAll' ? 3 : 2, viewport);
-      if (forgeGot > 0) {
-        showToast(`💎 金光出货！${count} 连开箱爆出「定向铸造碎闪资格 ×${forgeGot}」！`, 'foil');
+      api.playPackRewardFx(bestWinner.id === 'forge' || bestWinner.id === 'shatterHigh' ? 4 : bestWinner.id === 'fxHigh' || bestWinner.id === 'fxAll' ? 3 : 2, viewport);
+      if (forgeGot > 0 || shatterHighGot > 0 || fxHighGot > 0) {
+        showToast(`💎 金光出货！${count > 1 ? `${count} 连开箱` : '神秘盒子'}爆出：${parts.join(' · ')}！`, 'foil');
       } else {
         showToast(`🎁 ${count > 1 ? `${count} 连开箱` : '道具盒子开启'}：${parts.join(' · ')}`);
       }
