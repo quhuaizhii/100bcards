@@ -11,6 +11,7 @@ import { createLanguageLoader } from './i18n/loader.js';
 import { createSaveStorage } from './game/save-storage.js';
 import { encodeArchive, decodeArchive, ARCHIVE_FORMAT, ARCHIVE_VERSION } from './game/archive-code.js';
 import { defaultCyberState, normalizeCyberState, foilBadgeMarkup, serialFlipMarkup, foilClassName, initCyberFeatures } from './game/cyber-features.js';
+import { getAffixById } from './game/breakthrough.js';
 import { initRaceRoom } from './game/race-room.js';
 
 (async()=>{
@@ -3841,10 +3842,16 @@ const loadCollectedPerson=key=>{
   const lb=save.cyber?.breakthroughs?.[key];
   if(lb&&Number(lb.mult)>0){
     const mult=Number(lb.mult);
+    const isFusion=lb.route==='fusion';
+    const baseScore=isFusion?(person.score+Number(lb.subScore||0)):person.score;
     person={
       ...person,
-      score:Math.max(1,Math.round(person.score*mult)),
-      attributes:person.attributes?person.attributes.map(a=>({...a,score:Math.max(1,Math.round(a.score*mult))})):person.attributes,
+      score:Math.max(1,Math.round(baseScore*mult)),
+      attributes:person.attributes?person.attributes.map((a,i)=>{
+        const baseA=isFusion?(a.score+Number(lb.subAttrScores?.[i]||0)):a.score;
+        return {...a,score:Math.max(1,Math.round(baseA*mult))};
+      }):person.attributes,
+      wish:(isFusion&&lb.fusedWish)?lb.fusedWish:person.wish,
       _breakthrough:lb,
     };
   }
@@ -4592,12 +4599,14 @@ function renderPerson(p,source,animate=false,cue=null){
   const cyberFoil=save.cyber?.foils?.[pKey]||null;
   const cyberBlock=(cyberFoil==='shatter'&&p.tier===4)?(save.cyber?.chain?.find(b=>b.cardKey===pKey)||null):null;
   const cyberLb=save.cyber?.breakthroughs?.[pKey]||null;
+  const displayCardName=cyberLb?.displayName||cyberLb?.formName||nameOf(p);
+  const lbAffixHtml=cyberLb?.affixIds?.length?`<div class="card-lb-affixes">${cyberLb.affixIds.map(id=>getAffixById(id)).filter(Boolean).map(af=>`<span class="lb-mini-tag ${af.rarity}" title="${safe(af.desc)}">[${safe(af.name)}]</span>`).join('')}</div>`:'';
   if(animate&&p.tier>=3&&typeof cyberController!=='undefined')cyberController?.announceLuckyPull?.(p,'抽中');
   cardStage.className='card-stage '+grade+(reveal?'':' lit')+(quick?' batch-rarity':'');
   card.className=`card rarity-frame ${grade}${foilClassName(cyberFoil,p.tier)}${reveal?' hold':''}${quick?' batch-flip':''}`;
   renderCardStack(source==='home'&&revealTotal>1?revealTotal:0,reveal);
   domI18n.html(card,`<div class="card-body">${[1,2,3].map(z=>`<i class="edge" style="--z:-${z}px"></i>`).join('')}${reveal&&p.tier?'<div class="card-back" aria-hidden="true"></div>':''}<div class="card-inner">${reveal&&p.tier===4?'<div class="foil-skin" aria-hidden="true"><i></i></div>':''}${p.tier===3?`<div class="twinkles" aria-hidden="true">${'<i></i>'.repeat(11)}</div>`:''}${p.tier===4?`<div class="ur-motes" aria-hidden="true">${UR_MOTES}</div>`:''}<div class="portrait"><canvas width="672" height="352" aria-hidden="true"></canvas><div class="portrait-meta">${serialFlipMarkup(p,cyberFoil,cyberBlock)}${foilBadgeMarkup(cyberFoil)}</div></div>
-    <div class="record"><div class="record-content"><div class="name-row"><span class="rarity name-grade ${grade}">${grade}</span><h2 id="personName" tabindex="-1">${safe(nameOf(p))}</h2><span class="card-score" aria-label="${p.score} 分">${p.score}</span></div>${cyberLb?`<div class="lb-mult-banner">🌌 界限突破 <b>×${Number(cyberLb.mult).toFixed(1)}</b> · ${safe(cyberLb.formName)}</div>`:''}<p class="origin"><span>${birthLabel(p)}出生</span> · ${origin}<br>${calendar(p.year)} · ${p.female?'女':'男'}${role}</p>
+    <div class="record"><div class="record-content"><div class="name-row"><span class="rarity name-grade ${grade}">${grade}</span><h2 id="personName" tabindex="-1">${safe(displayCardName)}</h2><span class="card-score" aria-label="${p.score} 分">${p.score}</span></div>${cyberLb?`<div class="lb-mult-banner">${cyberLb.route==='fusion'?'🧬 双卡融合':'⚔️ 界·觉醒'} <b>×${Number(cyberLb.mult).toFixed(1)}</b>${cyberLb.subName?` · 融合自 ${safe(nameOf(p))}×${safe(cyberLb.subName)}`:''}</div>${lbAffixHtml}`:''}<p class="origin"><span>${birthLabel(p)}出生</span> · ${origin}<br>${calendar(p.year)} · ${p.female?'女':'男'}${role}</p>
     <dl class="life"><div><dt>抽到时</dt><dd>${formatAge(p.age)}</dd></div><div><dt>还能活</dt><dd>${lifeKnown?ageApprox+formatRemaining(p.remaining):'—'}</dd></div><div class="life-span ${lifeTier?'rare-life '+lifeRarity:''}"><dt><button type="button" class="life-rank-trigger" data-life-rank aria-label="一生寿命，查看寿命排名">一生寿命${badge(lifeTier)}</button></dt><dd>${lifeKnown?ageApprox+formatAge(p.life):'未详'}</dd></div></dl>
     ${lifeKnown?`<div class="life-line ${lifeTier?lifeRarity:''}" role="progressbar" aria-label="已度过的寿命" aria-valuenow="${Math.round(100*p.age/p.life)}"><i style="width:${(100*p.age/p.life).toFixed(2)}%"></i></div>`: ''}
     ${p.wish?`<p class="wish"><b>此时的愿望</b>「${safe(p.wish)}」</p>`:''}
@@ -4841,7 +4850,7 @@ function collectCard(who,queue,sim=false){
     }else if(pk){
       cyberController?.rollNaturalShatter?.(who,key);
     }
-    cyberController?.addSlotEnergy?.(1);
+    cyberController?.addSlotEnergy?.(1, true);
     cyberController?.syncCollectionMilestones?.();
   }
   save.wishHistory=rememberWish(save.wishHistory,who.wishId);
@@ -7334,6 +7343,17 @@ var cyberController = initCyberFeatures({
   safe,
   nameOf,
   portrait,
+  renderBasePortrait: (canvas, p) => {
+    const key = `${p.id}:${p.age}`;
+    let scene = portraitCache.get(key);
+    if (!scene) { scene = pxBuild(p); cachePut(portraitCache, key, scene, mobileRender ? 48 : 120); }
+    if (canvas.width !== PX_W || canvas.height !== PX_H) { canvas.width = PX_W; canvas.height = PX_H; }
+    pxFrameData.set(scene.base);
+    const ctx = canvas.getContext('2d');
+    const img = ctx.createImageData(PX_W, PX_H);
+    img.data.set(pxFrameData);
+    ctx.putImageData(img, 0, 0);
+  },
   openDialog,
   navigationLocked,
   loadCollectedPerson,
@@ -7509,6 +7529,7 @@ var raceController = initRaceRoom({
   navigationLocked,
   setRaceTickerMode: (rid) => cyberController?.setRaceTickerMode?.(rid),
   pushLiveTickerEvent: (ev) => cyberController?.pushLiveTickerEvent?.(ev),
+  getShowcaseScoreBonus: () => cyberController?.getShowcaseBuffs?.()?.totals?.raceScoreBonus || 0,
   showToast: (text) => {
     const host = document.getElementById('cyberToastHost');
     if (!host) return;

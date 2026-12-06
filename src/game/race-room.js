@@ -156,7 +156,8 @@ export function initRaceRoom(api) {
       }
     }
 
-    const totalScore = cardScoreSum + urCount * 300 + shatterCount * 500 + lbCount * 800;
+    const showcaseBonus = Number(api.getShowcaseScoreBonus?.() || 0);
+    const totalScore = cardScoreSum + urCount * 300 + shatterCount * 500 + lbCount * 800 + showcaseBonus;
     return {
       id: myId(),
       name: myNick(),
