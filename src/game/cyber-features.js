@@ -15,7 +15,13 @@ export const ARENA_REGEN_MS = 60 * 60 * 1000; // 每小时回复 1 次
 export const ARENA_BOT_TARGET_WINRATE = 0.66; // 机器人 PK 基准胜率 66%
 
 const TIER_NAMES = ['N', 'R', 'SR', 'SSR', 'UR'];
-const FLAME_NAMES = ['凡火 · N', '灵火 · R', '幽冥火 · SR', '鎏金真火 · SSR', '七彩劫火 · UR'];
+const FLAME_NAMES = [
+  '幽冥青莲火 · N',
+  '沧溟玄冰焰 · R',
+  '九霄紫雷狱炎 · SR',
+  '焚天金乌圣焰 · SSR',
+  '太初混沌灭世神炎 · UR',
+];
 
 const SIMULATED_LUCKY_FEED = [
   { id: 'sim-1', player: 'ARC-9K2M81', card: '列奥纳多·达·芬奇', tier: 'UR', mode: '抽中' },
@@ -66,6 +72,10 @@ export function defaultCyberState() {
       suckedCount: 0,
       claimedIds: [],
     },
+    milestones: {
+      claimedIds: [],
+      tokens: 0,
+    },
     autoClaimCount: 0,
     autoClaimLogs: [],
   };
@@ -114,6 +124,13 @@ export function normalizeCyberState(raw) {
       base.ticker.claimedIds = raw.ticker.claimedIds.filter((x) => typeof x === 'string').slice(-40);
     }
   }
+  if (raw.milestones && typeof raw.milestones === 'object') {
+    if (Array.isArray(raw.milestones.claimedIds)) {
+      base.milestones.claimedIds = raw.milestones.claimedIds.filter((x) => typeof x === 'string').slice(0, 40);
+    }
+    const tk = Number(raw.milestones.tokens);
+    if (Number.isSafeInteger(tk) && tk >= 0) base.milestones.tokens = tk;
+  }
   if (Number.isSafeInteger(raw.autoClaimCount) && raw.autoClaimCount >= 0) {
     base.autoClaimCount = raw.autoClaimCount;
   }
@@ -125,7 +142,7 @@ export function normalizeCyberState(raw) {
 
 export function foilBadgeMarkup(foil, block = null) {
   if (foil === 'shatter') {
-    const serial = block ? `<button type="button" class="cyber-chain-tag" data-chain-inspect="${block.index}" title="点击查验区块哈希">${formatBlockSerial(block)}</button>` : '';
+    const serial = block ? `<button type="button" class="cyber-chain-tag ur-vip" data-chain-inspect="${block.index}" title="UR 碎闪专属链上防伪编号 · 点击验真">⛓ ${formatBlockSerial(block)}</button>` : '';
     return `<span class="cyber-foil-badge shatter">💎 碎闪</span>${serial}`;
   }
   if (foil === 'cracked') return '<span class="cyber-foil-badge cracked">❖ 碎卡</span>';
@@ -133,8 +150,8 @@ export function foilBadgeMarkup(foil, block = null) {
   return '';
 }
 
-export function foilClassName(foil) {
-  if (foil === 'shatter') return ' cyber-foil-shatter';
+export function foilClassName(foil, tier = 0) {
+  if (foil === 'shatter') return tier === 4 ? ' cyber-foil-shatter cyber-foil-shatter-ur' : ' cyber-foil-shatter';
   if (foil === 'cracked') return ' cyber-foil-cracked';
   if (foil === 'holo') return ' cyber-foil-holo';
   return '';
@@ -159,8 +176,9 @@ export function initCyberFeatures(api) {
 
   if (!switchBtn || !furnaceBtn || !arenaBtn || !dialog || !dialogBody) return null;
 
-  let activeModal = null; // 'switches' | 'furnace' | 'arena' | null
+  let activeModal = null; // 'switches' | 'furnace' | 'arena' | 'milestone' | null
   let selectedKeys = [];
+  let furnaceTargetTier = 0; // 默认选 N 阶
   let lastFurnaceResult = null;
   let lastArenaBattle = null;
   let statusTicker = 0;
@@ -359,14 +377,19 @@ export function initCyberFeatures(api) {
       </div>
     `;
     activeModal = 'switches';
+    dialog.classList.remove('cyber-wide-dialog');
     api.openDialog('功能开关', html);
     syncToolbarState();
   }
 
-  // ===== 3. 赛博炼丹炉（五阶火焰 + 同稀有度精准概率 + 碎闪区块链） =====
+  // ===== 3. 赛博炼丹炉（五阶中二火焰 + 旋转魔法阵 + 稀有度筛选一键放入重复卡 + UR 专属碎闪区块链） =====
   function mintShatterForCard(person, key) {
     const cyber = ensureCyber();
     cyber.foils[key] = 'shatter';
+    // 只有 UR 碎闪才配拥有唯一区块链防伪编号，凸显最高阶身份感！
+    if (!person || person.tier !== 4) return null;
+    const existing = cyber.chain.find((b) => b.cardKey === key);
+    if (existing) return existing;
     const block = mintShatterBlock(cyber.chain, {
       playerId: cyber.playerId,
       cardKey: key,
@@ -374,6 +397,70 @@ export function initCyberFeatures(api) {
       tier: person.tier,
     });
     return block;
+  }
+
+  // 特效卡包默认特效概率：33% 碎、33% 闪、33% 碎闪
+  function rollFoilForPack(person, key) {
+    const cyber = ensureCyber();
+    const r = Math.random();
+    let foil = 'holo';
+    if (r < 1 / 3) foil = 'cracked';
+    else if (r < 2 / 3) foil = 'holo';
+    else foil = 'shatter';
+
+    let block = null;
+    if (foil === 'shatter') {
+      block = mintShatterForCard(person, key);
+      if (block) announceLuckyPull(person, `开出 UR 💎 碎闪 (${formatBlockSerial(block)})`);
+    } else {
+      // 不降级已有更高级特效
+      const rank = { holo: 1, cracked: 2, shatter: 3 };
+      const cur = cyber.foils[key];
+      if (!cur || (rank[foil] || 0) >= (rank[cur] || 0)) {
+        cyber.foils[key] = foil;
+      }
+    }
+    return { foil, block };
+  }
+
+  // 自然开包 0.1% 极低“原生碎闪”异变
+  function rollNaturalShatter(person, key) {
+    const cyber = ensureCyber();
+    if (cyber.foils[key] === 'shatter') return null;
+    if (Math.random() >= 0.001) return null;
+    const block = mintShatterForCard(person, key);
+    const serialNote = block ? ` · 防伪 ${formatBlockSerial(block)}` : '';
+    showToast(`💎 天降异变！原生碎闪 [${TIER_NAMES[person.tier]}] ${api.nameOf(person)}${serialNote}`, 'foil');
+    if (person.tier >= 3) {
+      announceLuckyPull(person, `原生异变 💎 碎闪${block ? ` (${formatBlockSerial(block)})` : ''}`);
+    }
+    return { foil: 'shatter', block };
+  }
+
+  // 奖杯四档难度发包奖励：0 普通=1随机包 / 1 进阶蓝=2随机包 / 2 挑战紫=全稀有度特效包 / 3&4 最高级=SSR70%/UR30%特效包
+  function grantTrophyReward(grade) {
+    if (grade <= 0) {
+      const r = api.grantRandomPacks(1);
+      api.playPackRewardFx(1);
+      showToast(`🏆 普通奖杯奖励：${r.names.join('、')}`);
+      return { label: '1 随机卡包', names: r.names };
+    }
+    if (grade === 1) {
+      const r = api.grantRandomPacks(2);
+      api.playPackRewardFx(2);
+      showToast(`🏆 进阶奖杯奖励：${r.names.join('、')}`);
+      return { label: '2 随机卡包', names: r.names };
+    }
+    if (grade === 2) {
+      api.grantSpecificPack('fxAll:1', 1);
+      api.playPackRewardFx(3);
+      showToast('🏆 挑战奖杯奖励：全稀有度特效包 ×1', 'foil');
+      return { label: '全稀有度特效包 ×1', names: ['全稀有度特效包'] };
+    }
+    api.grantSpecificPack('fxHigh:1', 1);
+    api.playPackRewardFx(4);
+    showToast('🏆 至尊奖杯奖励：高阶特效包 (SSR 70% / UR 30%) ×1', 'foil');
+    return { label: '高阶特效包 ×1', names: ['高阶特效包'] };
   }
 
   function showChainCertificate(blockIndex) {
@@ -384,11 +471,11 @@ export function initCyberFeatures(api) {
     const timeStr = new Date(block.timestamp).toLocaleString('zh-CN', { hour12: false });
     const html = `
       <div class="chain-cert">
-        <div><strong>💎 碎闪卡链上防伪证书</strong></div>
+        <div><strong>👑 UR 碎闪专属 · 链上唯一防伪证书</strong></div>
         <div class="chain-cert-box">
           <div>链上编号：<b>${api.safe(formatBlockSerial(block))}</b></div>
           <div>区块高度：#${block.index}（全链共 ${cyber.chain.length} 块）</div>
-          <div>绑定档案：${api.safe(block.cardName)} [${TIER_NAMES[block.tier] || 'N'}] (${api.safe(block.cardKey)})</div>
+          <div>绑定档案：${api.safe(block.cardName)} [UR] (${api.safe(block.cardKey)})</div>
           <div>铸造者 ID：${api.safe(block.playerId)}</div>
           <div>铸造时间：${api.safe(timeStr)}</div>
           <div>前块哈希：${api.safe(block.prevHash)}</div>
@@ -398,73 +485,121 @@ export function initCyberFeatures(api) {
         </div>
       </div>
     `;
-    api.openDialog('碎闪区块链存证', html);
+    dialog.classList.remove('cyber-wide-dialog');
+    api.openDialog('UR 碎闪区块链防伪存证', html);
   }
 
   function getEligibleCards() {
     const save = api.getSave();
     const fav = new Set(save.favorites || []);
-    const out = [];
+    const foils = save.cyber?.foils || {};
+    const nameCounts = new Map();
+    const raw = [];
     for (const key of save.keys) {
-      if (fav.has(key)) continue;
+      if (fav.has(key) || foils[key]) continue; // 自动保护收藏卡与已有特效卡
       const p = api.loadCollectedPerson(key);
       if (!p) continue;
-      out.push({ key, person: p, foil: save.cyber?.foils?.[key] || null });
+      const n = api.nameOf(p);
+      nameCounts.set(n, (nameCounts.get(n) || 0) + 1);
+      raw.push({ key, person: p, name: n, foil: null });
     }
-    out.sort((a, b) => {
-      const fDiff = (a.foil ? 1 : 0) - (b.foil ? 1 : 0);
-      if (fDiff !== 0) return fDiff;
+    raw.sort((a, b) => {
+      // 同名重复卡优先被选中献祭，其次按低分排序
+      const dupDiff = ((nameCounts.get(b.name) > 1) ? 1 : 0) - ((nameCounts.get(a.name) > 1) ? 1 : 0);
+      if (dupDiff !== 0) return dupDiff;
       if (a.person.tier !== b.person.tier) return a.person.tier - b.person.tier;
       return a.person.score - b.person.score;
     });
-    return out;
+    return raw;
+  }
+
+  function buildMagicCircleSvg(picks) {
+    // 400x400 坐标系，圆心 (200, 206)，五芒星外接圆半径 148
+    const cx = 200;
+    const cy = 206;
+    const r = 148;
+    const verts = Array.from({ length: 5 }, (_, i) => {
+      const deg = -90 + i * 72;
+      const rad = (deg * Math.PI) / 180;
+      return [+(cx + r * Math.cos(rad)).toFixed(1), +(cy + r * Math.sin(rad)).toFixed(1)];
+    });
+    // 五芒星连线顺序 0->2->4->1->3->0
+    const starOrder = [0, 2, 4, 1, 3, 0];
+    const starPoints = starOrder.map((i) => `${verts[i][0]},${verts[i][1]}`).join(' ');
+    const pentagonPoints = verts.map(([x, y]) => `${x},${y}`).join(' ');
+    const ticks = Array.from({ length: 24 }, (_, i) => {
+      const rad = ((i * 15) * Math.PI) / 180;
+      const x1 = (cx + 162 * Math.cos(rad)).toFixed(1);
+      const y1 = (cy + 162 * Math.sin(rad)).toFixed(1);
+      const x2 = (cx + 172 * Math.cos(rad)).toFixed(1);
+      const y2 = (cy + 172 * Math.sin(rad)).toFixed(1);
+      return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="mc-stroke" stroke-width="${i % 3 === 0 ? 1.5 : 0.8}"/>`;
+    }).join('');
+    const innerRunes = Array.from({ length: 12 }, (_, i) => {
+      const rad = ((i * 30) * Math.PI) / 180;
+      const x = (cx + 112 * Math.cos(rad)).toFixed(1);
+      const y = (cy + 112 * Math.sin(rad)).toFixed(1);
+      return `<circle cx="${x}" cy="${y}" r="2.2" class="mc-stroke" fill="currentColor"/>`;
+    }).join('');
+
+    return `<svg class="furnace-circle" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <g class="mc-ring-outer">
+        <circle cx="${cx}" cy="${cy}" r="174" fill="none" class="mc-stroke" stroke-width="1.3"/>
+        <circle cx="${cx}" cy="${cy}" r="160" fill="none" class="mc-stroke" stroke-width="0.9" stroke-dasharray="6 4"/>
+        ${ticks}
+      </g>
+      <g class="mc-ring-inner">
+        <circle cx="${cx}" cy="${cy}" r="122" fill="none" class="mc-stroke" stroke-width="1.1" stroke-dasharray="10 5"/>
+        <circle cx="${cx}" cy="${cy}" r="96" fill="none" class="mc-stroke" stroke-width="0.8"/>
+        ${innerRunes}
+      </g>
+      <polygon points="${pentagonPoints}" fill="none" class="mc-stroke" stroke-width="1"/>
+      <polyline points="${starPoints}" class="mc-star"/>
+      ${verts.map(([x, y], idx) => `<line x1="${x}" y1="${y}" x2="${cx}" y2="${cy}" class="mc-ray${picks[idx] ? ' lit' : ''}"/>`).join('')}
+      ${verts.map(([x, y], idx) => `<circle cx="${x}" cy="${y}" r="${picks[idx] ? 6 : 4.2}" class="mc-node${picks[idx] ? ' lit' : ''}"/>`).join('')}
+    </svg>`;
   }
 
   function renderFurnacePanel() {
     const cyber = ensureCyber();
     const eligible = getEligibleCards();
     const eligibleMap = new Map(eligible.map((item) => [item.key, item]));
-    selectedKeys = selectedKeys.filter((k) => eligibleMap.has(k)).slice(0, CYBER_FURNACE_COST);
-    const picks = selectedKeys.map((k) => eligibleMap.get(k));
 
-    // 按第一张投入卡锁定目标稀有度，确保 5 张同稀有度
-    const lockedTier = picks.length > 0 ? picks[0].person.tier : null;
-    const flameTier = lockedTier !== null ? lockedTier : 0;
-
-    // 统计各稀有度可用卡数量，生成快捷同阶一键填装按钮
+    // 统计各稀有度可投入的重复/冗余卡数
     const tierCounts = [0, 0, 0, 0, 0];
     for (const item of eligible) tierCounts[item.person.tier] = (tierCounts[item.person.tier] || 0) + 1;
-    const autoTier = lockedTier !== null && tierCounts[lockedTier] >= CYBER_FURNACE_COST
-      ? lockedTier
-      : tierCounts.findIndex((c) => c >= CYBER_FURNACE_COST);
+
+    // 过滤已选槽位，保持与当前选中稀有度一致
+    selectedKeys = selectedKeys
+      .filter((k) => eligibleMap.has(k) && eligibleMap.get(k).person.tier === furnaceTargetTier)
+      .slice(0, CYBER_FURNACE_COST);
+    const picks = selectedKeys.map((k) => eligibleMap.get(k));
+    const flameTier = furnaceTargetTier;
+    const poolCount = tierCounts[flameTier] || 0;
 
     const slotsHtml = Array.from({ length: CYBER_FURNACE_COST }, (_, idx) => {
       const item = picks[idx];
       if (!item) {
-        return `<button type="button" class="furnace-slot pos-${idx}" disabled><span>空槽 ${idx + 1}</span></button>`;
+        return `<button type="button" class="furnace-slot pos-${idx}" data-furnace-slot-add ${poolCount <= picks.length ? 'disabled' : ''} title="点击装入 1 张 ${TIER_NAMES[flameTier]} 重复卡"><span>阵眼 ${idx + 1}</span></button>`;
       }
       const g = TIER_NAMES[item.person.tier] || 'N';
       return `<button type="button" class="furnace-slot pos-${idx} filled" data-furnace-remove="${api.safe(item.key)}" title="点击移出">
-        <b>${g}${item.foil ? '✦' : ''}</b>
+        <b>${g}</b>
         <span>${api.safe(api.nameOf(item.person))}</span>
       </button>`;
     }).join('');
 
-    const slotCoords = [
-      [50, 14],
-      [85, 38],
-      [78, 86],
-      [22, 86],
-      [15, 38],
-    ];
-    const linesSvg = `<svg class="furnace-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-      <circle cx="50" cy="53" r="34" fill="none" stroke="var(--arc-line,#d8cdb4)" stroke-width="0.6" stroke-dasharray="2 2"/>
-      ${slotCoords.map(([x, y], idx) => `<line x1="${x}" y1="${y}" x2="50" y2="53" class="${picks[idx] ? 'lit' : ''}"/>`).join('')}
-    </svg>`;
+    const circleSvg = buildMagicCircleSvg(picks);
 
     const oddsHtml = flameTier === 4
-      ? '<span>💎 碎闪卡包 1%（内含随机稀有度碎闪卡）</span><span>💨 失败消失 99%</span>'
-      : '<span>💎 碎闪卡 3%（含区块编号）</span><span>❖ 碎卡 7%</span><span>✦ 闪卡 8%</span><span>💨 失败消失 82%</span>';
+      ? '<span>💎 碎闪卡包 1%（开出 UR 碎闪带链上唯一防伪编号）</span><span>💨 失败消失 99%</span>'
+      : '<span>💎 碎闪卡 3%</span><span>❖ 碎卡 7%</span><span>✦ 闪卡 8%</span><span>💨 失败消失 82%</span>';
+
+    const tierTabsHtml = TIER_NAMES.map((name, idx) => `
+      <button type="button" class="furnace-tier-btn${idx === flameTier ? ' active' : ''}" data-furnace-tier="${idx}">
+        <span>${name}</span><em>${tierCounts[idx]}</em>
+      </button>
+    `).join('');
 
     let resultHtml = '';
     if (lastFurnaceResult) {
@@ -472,36 +607,21 @@ export function initCyberFeatures(api) {
       if (r.kind === 'fail') {
         resultHtml = `<div class="furnace-result boom"><strong>炼丹失败 · 灰飞烟灭</strong><br>5 张 ${TIER_NAMES[r.tier]} 材料已在丹火中化作虚无。</div>`;
       } else if (r.kind === 'shatterPack') {
-        resultHtml = `<div class="furnace-result foil"><strong>💎 神迹降临！炼出「碎闪卡包 ×1」</strong><br>已放入主页卡包托盘，撕开必得 1 张带区块链编号的随机稀有度碎闪卡！</div>`;
+        resultHtml = `<div class="furnace-result foil"><strong>💎 神迹降临！炼出「碎闪卡包 ×1」</strong><br>已放入主页卡包托盘，撕开必得 1 张随机稀有度碎闪卡（UR 碎闪独享链上防伪编号）！</div>`;
       } else {
         const label = r.foil === 'shatter' ? '💎 碎闪卡' : r.foil === 'cracked' ? '❖ 碎卡' : '✦ 闪卡';
-        resultHtml = `<div class="furnace-result ${r.foil === 'shatter' ? 'foil' : 'upgrade'}"><strong>炼丹大成！出炉 ${label}</strong><br>获得 <b>[${TIER_NAMES[r.person.tier]}] ${api.safe(api.nameOf(r.person))}</b>${r.serial ? `（${api.safe(r.serial)}）` : ''}<div style="margin-top:8px;"><button type="button" class="arc-btn primary" data-furnace-view="${api.safe(r.key)}">查看卡片</button></div></div>`;
+        resultHtml = `<div class="furnace-result ${r.foil === 'shatter' ? 'foil' : 'upgrade'}"><strong>炼丹大成！出炉 ${label}</strong><br>获得 <b>[${TIER_NAMES[r.person.tier]}] ${api.safe(api.nameOf(r.person))}</b>${r.serial ? `（链上防伪 ${api.safe(r.serial)}）` : ''}<div style="margin-top:8px;"><button type="button" class="arc-btn primary" data-furnace-view="${api.safe(r.key)}">查看卡片</button></div></div>`;
       }
     }
-
-    const filteredPool = lockedTier !== null
-      ? eligible.filter((item) => item.person.tier === lockedTier)
-      : eligible;
-
-    const poolHtml = filteredPool.length
-      ? filteredPool.slice(0, 60).map((item) => {
-          const isSel = selectedKeys.includes(item.key);
-          const g = TIER_NAMES[item.person.tier] || 'N';
-          return `<button type="button" class="furnace-pick${isSel ? ' selected' : ''}" data-furnace-pick="${api.safe(item.key)}">
-            <span>${api.safe(api.nameOf(item.person))}${item.foil ? ' ✦' : ''}</span>
-            <em>${g}</em>
-          </button>`;
-        }).join('')
-      : '<p style="opacity:.75;font-size:12.5px;margin:4px 0;">暂无符合条件的非收藏卡（需 5 张同稀有度卡片，已收藏卡片自动保护）。</p>';
 
     const html = `
       <div class="furnace-wrap" data-cyber-panel="furnace">
         <div class="furnace-header">
           <div>开炉 <b>${cyber.furnace.total}</b> · 碎闪 <b>${cyber.furnace.shatters}</b> · 碎 <b>${cyber.furnace.crackeds}</b> · 闪 <b>${cyber.furnace.holos}</b></div>
-          <div style="font-size:11.5px;color:var(--arc-ink-2);">碎闪链区块 <b>#${cyber.chain.length}</b></div>
+          <div style="font-size:12px;color:var(--arc-ink-2);">UR 碎闪链存证 <b>#${cyber.chain.length}</b></div>
         </div>
         <div class="furnace-altar flame-tier-${flameTier}${selectedKeys.length === CYBER_FURNACE_COST ? ' ready' : ''}" id="furnaceAltar">
-          ${linesSvg}
+          ${circleSvg}
           <div class="furnace-flame-wrap" aria-hidden="true">
             <img class="furnace-flame" src="./assets/images/flame-vfx.png" alt="">
             <img class="furnace-flame layer2" src="./assets/images/flame-vfx.png" alt="">
@@ -511,18 +631,22 @@ export function initCyberFeatures(api) {
           <span class="furnace-flame-label">${FLAME_NAMES[flameTier]}</span>
         </div>
         <div class="furnace-odds">${oddsHtml}</div>
+        <div class="furnace-tier-tabs" role="tablist" aria-label="选择炼丹稀有度">${tierTabsHtml}</div>
         <div class="furnace-actions">
-          <button type="button" class="arc-btn" data-furnace-auto="${autoTier}" ${autoTier < 0 ? 'disabled' : ''}>${autoTier >= 0 ? `一键装 5 张 ${TIER_NAMES[autoTier]}` : '同阶卡不足 5 张'}</button>
+          <button type="button" class="arc-btn" data-furnace-auto="${flameTier}" ${poolCount < CYBER_FURNACE_COST ? 'disabled' : ''}>一键放入重复卡</button>
           <button type="button" class="arc-btn" data-furnace-clear ${selectedKeys.length === 0 ? 'disabled' : ''}>清空</button>
           <button type="button" class="arc-btn seal" data-furnace-ignite ${selectedKeys.length !== CYBER_FURNACE_COST ? 'disabled' : ''}>点火开炉 (${selectedKeys.length}/${CYBER_FURNACE_COST})</button>
         </div>
         ${resultHtml}
-        <div style="font-size:12px;color:var(--arc-ink-2);">请选择 5 张<b>相同稀有度</b>非收藏卡${lockedTier !== null ? `（已锁定 ${TIER_NAMES[lockedTier]}，共 ${filteredPool.length} 张可用）` : `（共 ${eligible.length} 张可用）`}：</div>
-        <div class="furnace-pool">${poolHtml}</div>
+        <div class="furnace-dup-summary">
+          <span>当前 <b>${TIER_NAMES[flameTier]}</b> 阶可投入重复卡：<b>${poolCount}</b> 张</span>
+          <span>已装入 <b>${picks.length}</b> / ${CYBER_FURNACE_COST} · 收藏卡与特效卡自动保护</span>
+        </div>
       </div>
     `;
 
     activeModal = 'furnace';
+    dialog.classList.add('cyber-wide-dialog');
     api.openDialog('炼丹炉', html);
   }
 
@@ -594,9 +718,9 @@ export function initCyberFeatures(api) {
     let serial = '';
     if (wonFoil === 'shatter') {
       const blk = mintShatterForCard(forged.person, forged.key);
-      serial = formatBlockSerial(blk);
+      serial = blk ? formatBlockSerial(blk) : '';
       cyber.furnace.shatters += 1;
-      announceLuckyPull(forged.person, `炼出 💎 碎闪卡 (${serial})`);
+      announceLuckyPull(forged.person, `炼出 💎 碎闪卡${serial ? ` (${serial})` : ''}`);
     } else if (wonFoil === 'cracked') {
       cyber.foils[forged.key] = 'cracked';
       cyber.furnace.crackeds += 1;
@@ -1047,14 +1171,22 @@ export function initCyberFeatures(api) {
       return;
     }
 
-    const pick = event.target.closest('[data-furnace-pick]');
-    if (pick) {
-      const key = pick.dataset.furnacePick;
-      const idx = selectedKeys.indexOf(key);
-      if (idx >= 0) selectedKeys.splice(idx, 1);
-      else if (selectedKeys.length < CYBER_FURNACE_COST) selectedKeys.push(key);
+    const tierBtn = event.target.closest('[data-furnace-tier]');
+    if (tierBtn) {
+      furnaceTargetTier = Number(tierBtn.dataset.furnaceTier) || 0;
+      selectedKeys = [];
       api.sfx('tick');
       renderFurnacePanel();
+      return;
+    }
+
+    if (event.target.closest('[data-furnace-slot-add]')) {
+      const pool = getEligibleCards().filter((x) => x.person.tier === furnaceTargetTier && !selectedKeys.includes(x.key));
+      if (pool.length && selectedKeys.length < CYBER_FURNACE_COST) {
+        selectedKeys.push(pool[0].key);
+        api.sfx('tick');
+        renderFurnacePanel();
+      }
       return;
     }
 
@@ -1073,6 +1205,12 @@ export function initCyberFeatures(api) {
       selectedKeys = eligible.slice(0, CYBER_FURNACE_COST).map((x) => x.key);
       api.sfx('tick');
       renderFurnacePanel();
+      return;
+    }
+
+    const forgeTarget = event.target.closest('[data-milestone-forge-key]');
+    if (forgeTarget) {
+      executeMilestoneForge(forgeTarget.dataset.milestoneForgeKey);
       return;
     }
 
@@ -1127,8 +1265,86 @@ export function initCyberFeatures(api) {
       finalizeArenaBattle(lastArenaBattle);
     }
     stopBattleRunner();
+    dialog.classList.remove('cyber-wide-dialog');
     activeModal = null;
   });
+
+  // ===== 5. 图鉴全收集里程碑（定向铸造碎闪资格） =====
+  function syncCollectionMilestones() {
+    const cyber = ensureCyber();
+    if (!cyber.milestones) cyber.milestones = { claimedIds: [], tokens: 0 };
+    const status = api.getCollectionMilestones?.() || [];
+    let newlyUnlocked = 0;
+    for (const m of status) {
+      if (m.total > 0 && m.owned >= m.total && !cyber.milestones.claimedIds.includes(m.id)) {
+        cyber.milestones.claimedIds.push(m.id);
+        cyber.milestones.tokens += 1;
+        newlyUnlocked += 1;
+        showToast(`🏆 达成全收集里程碑「${m.label}」！获得 1 次定向铸造碎闪资格`, 'foil');
+      }
+    }
+    if (newlyUnlocked > 0) api.storeSave();
+    return { status, tokens: cyber.milestones.tokens, claimedCount: cyber.milestones.claimedIds.length };
+  }
+
+  function openMilestoneForgeModal() {
+    const cyber = ensureCyber();
+    const { status, tokens } = syncCollectionMilestones();
+    const save = api.getSave();
+    const candidates = save.keys
+      .filter((k) => cyber.foils[k] !== 'shatter')
+      .map((k) => ({ key: k, person: api.loadCollectedPerson(k) }))
+      .filter((x) => x.person)
+      .sort((a, b) => b.person.tier - a.person.tier || b.person.score - a.person.score);
+
+    const progressRows = status.map((m) => {
+      const done = m.total > 0 && m.owned >= m.total;
+      return `<span class="arena-bond-chip" style="${done ? 'background:#e8f4ea;border-color:#74b986;color:#1d6b38;' : ''}">${api.safe(m.label)} ${m.owned}/${m.total}${done ? ' ✓' : ''}</span>`;
+    }).join('');
+
+    const cardsHtml = tokens > 0 && candidates.length
+      ? `<div class="milestone-forge-list">${candidates.slice(0, 60).map((c) => `
+          <button type="button" class="furnace-pick" data-milestone-forge-key="${api.safe(c.key)}">
+            <span>${api.safe(api.nameOf(c.person))}</span>
+            <em>${TIER_NAMES[c.person.tier]}</em>
+          </button>`).join('')}</div>`
+      : `<p style="font-size:12.5px;color:var(--arc-ink-2);margin:4px 0;">${tokens > 0 ? '所有已收录卡片均已是碎闪卡！' : '集齐任意一整组历史时代或稀有度历史人物 100%，即可解锁 1 次定向铸造碎闪资格（选 UR 可直接上链获得唯一防伪编号）。'}</p>`;
+
+    const html = `
+      <div class="cyber-panel" data-cyber-panel="milestone">
+        <div class="cyber-id-bar">
+          <span>可用定向铸造碎闪资格</span>
+          <b>${tokens} 次</b>
+        </div>
+        <div class="arena-bonds-row">${progressRows}</div>
+        <div style="font-size:12.5px;color:var(--arc-ink-2);">${tokens > 0 ? '点击下方任意一张卡片，立即将其定向铸造为 💎 碎闪卡（UR 同步颁发链上防伪编号）：' : '全收集进度一览：'}</div>
+        ${cardsHtml}
+      </div>
+    `;
+    activeModal = 'milestone';
+    dialog.classList.add('cyber-wide-dialog');
+    api.openDialog('图鉴全收集 · 定向铸造碎闪', html);
+  }
+
+  function executeMilestoneForge(key) {
+    const cyber = ensureCyber();
+    if (!cyber.milestones || cyber.milestones.tokens <= 0) return;
+    if (cyber.foils[key] === 'shatter') return;
+    const person = api.loadCollectedPerson(key);
+    if (!person) return;
+
+    cyber.milestones.tokens -= 1;
+    const blk = mintShatterForCard(person, key);
+    const serial = blk ? formatBlockSerial(blk) : '';
+    api.storeSave();
+    api.refreshViews();
+    showToast(`💎 定向铸造成功！[${TIER_NAMES[person.tier]}] ${api.nameOf(person)} 已晋升碎闪${serial ? ` (${serial})` : ''}`, 'foil');
+    if (person.tier >= 3) {
+      announceLuckyPull(person, `定向铸造 💎 碎闪${serial ? ` (${serial})` : ''}`);
+    }
+    if (dialog.open) dialog.close();
+    api.revealNewCard(person);
+  }
 
   // 后台定时巡检：每 2 秒同步体力/自动领包/欧皇弹幕轮换
   syncToolbarState();
@@ -1176,6 +1392,11 @@ export function initCyberFeatures(api) {
     runAutoClaimCheck,
     announceLuckyPull,
     mintShatterForCard,
+    rollFoilForPack,
+    rollNaturalShatter,
+    grantTrophyReward,
+    syncCollectionMilestones,
+    openMilestoneForgeModal,
     showChainCertificate,
     dispose: () => clearInterval(statusTicker),
   };

@@ -80,6 +80,8 @@ PACK_KINDS.modern={name:'现代包',groups:null,weights:BASE_CARD_WEIGHTS,lon:nu
 PACK_KINDS.superRare={name:'超稀有包',groups:null,weights:[0,0,100,10,1],lon:null,sky:'rare',shelf:'purple'};
 PACK_KINDS.mega={name:'超大稀有包',groups:null,weights:[0,500,100,10,1],lon:null,sky:'rare',shelf:'purple'};
 PACK_KINDS.shatter={name:'碎闪卡包',groups:null,weights:[350,300,200,110,40],lon:null,sky:'rare',shelf:'purple',shatter:true};
+PACK_KINDS.fxAll={name:'全稀有度特效包',groups:null,weights:BASE_CARD_WEIGHTS,lon:null,sky:'rare',shelf:'purple',fxPack:true,useLevelWeights:true};
+PACK_KINDS.fxHigh={name:'高阶特效包',groups:null,weights:[0,0,0,70,30],lon:null,sky:'gold',shelf:'gold',fxPack:true,exactWeights:true};
 // Themed packs: a filter on the person as they are on the card (age, sex, an attribute, a trade).
 {const themed=(key,name,filter)=>{PACK_KINDS[key]={name,groups:null,weights:BASE_CARD_WEIGHTS,lon:null,sky:'base',filter,shelf:'normal'};},attr=i=>p=>p.attributes[i].score>=85;
   themed('kid','儿童包',{age:[36,143]});themed('youth','青年包',{age:[216,419]});themed('elder','老人包',{age:[780,1500]});

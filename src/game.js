@@ -4332,7 +4332,7 @@ function cardGrade({tier,score},key=''){
 const serial=p=>`<span class="serial">NO. ${String(p.id).padStart(11,'0')}</span>`;
 const views={home:byId('homeView'),result:byId('resultView'),binder:byId('binderView'),market:byId('marketView'),trophy:byId('trophyView')};
 const stage=byId('stage'),pouch=byId('pouch'),card=byId('personCard'),cardStage=byId('cardStage'),dialog=byId('dialog'),packWrap=byId('packWrap');
-let screen='home',viewed=null,resultSource='home',binderReturn=null,opening=false,binderFilter=false,binderTier=null,binderPage=0,returnFocus=null;
+let screen='home',viewed=null,resultSource='home',binderReturn=null,opening=false,binderFilter=false,binderFoilFilter='all',binderTier=null,binderPage=0,returnFocus=null;
 function navigationLocked(){
   return opening||batchOpening||chestBusy||swapping||!!grip||dialog.open||!levelDialog.hidden;
 }
@@ -4551,10 +4551,10 @@ function renderPerson(p,source,animate=false,cue=null){
   const grade=RARITIES[p.tier].key;
   const pKey=personKey(p);
   const cyberFoil=save.cyber?.foils?.[pKey]||null;
-  const cyberBlock=cyberFoil==='shatter'?(save.cyber?.chain?.find(b=>b.cardKey===pKey)||null):null;
+  const cyberBlock=(cyberFoil==='shatter'&&p.tier===4)?(save.cyber?.chain?.find(b=>b.cardKey===pKey)||null):null;
   if(animate&&p.tier>=3&&typeof cyberController!=='undefined')cyberController?.announceLuckyPull?.(p,'抽中');
   cardStage.className='card-stage '+grade+(reveal?'':' lit')+(quick?' batch-rarity':'');
-  card.className=`card rarity-frame ${grade}${foilClassName(cyberFoil)}${reveal?' hold':''}${quick?' batch-flip':''}`;
+  card.className=`card rarity-frame ${grade}${foilClassName(cyberFoil,p.tier)}${reveal?' hold':''}${quick?' batch-flip':''}`;
   renderCardStack(source==='home'&&revealTotal>1?revealTotal:0,reveal);
   domI18n.html(card,`<div class="card-body">${[1,2,3].map(z=>`<i class="edge" style="--z:-${z}px"></i>`).join('')}${reveal&&p.tier?'<div class="card-back" aria-hidden="true"></div>':''}<div class="card-inner">${reveal&&p.tier===4?'<div class="foil-skin" aria-hidden="true"><i></i></div>':''}${p.tier===3?`<div class="twinkles" aria-hidden="true">${'<i></i>'.repeat(11)}</div>`:''}${p.tier===4?`<div class="ur-motes" aria-hidden="true">${UR_MOTES}</div>`:''}<div class="portrait"><canvas width="672" height="352" aria-hidden="true"></canvas><div class="portrait-meta">${serial(p)}${foilBadgeMarkup(cyberFoil,cyberBlock)}</div></div>
     <div class="record"><div class="record-content"><div class="name-row"><span class="rarity name-grade ${grade}">${grade}</span><h2 id="personName" tabindex="-1">${safe(nameOf(p))}</h2><span class="card-score" aria-label="${p.score} 分">${p.score}</span></div><p class="origin"><span>${birthLabel(p)}出生</span> · ${origin}<br>${calendar(p.year)} · ${p.female?'女':'男'}${role}</p>
@@ -4762,8 +4762,10 @@ function pityAfterPack(people){
 function drawFromPack(key,state=save.drama,lv=save.level.lv){
   const kind=packKind(key);
   if(kind.famous)return {person:drawFamousPack(kind),queue:state.queue.slice()};
-  const baseWeights=pityWeights(kind.weights),weights=urPityWeights(baseWeights,lv);
-  const keepUR=weights!==baseWeights;
+  const rawWeights=kind.useLevelWeights?levelWeights(lv):kind.weights;
+  const baseWeights=kind.exactWeights?rawWeights:pityWeights(rawWeights);
+  const weights=kind.exactWeights?rawWeights:urPityWeights(baseWeights,lv);
+  const keepUR=kind.exactWeights?true:weights!==baseWeights;
   if(kind.filter)return {person:availableWish(drawFiltered(kind,weights,lv,keepUR),new Set(save.wishHistory)),queue:state.queue.slice()};
   const recentNames=new Set(save.keys.slice(-99).map(item=>identityOf(Number(item.split(':')[0])).name));
   if(!save.draws&&!save.keys.length){ // a new player's very first card is always an N
@@ -4785,12 +4787,20 @@ function drawFromPack(key,state=save.drama,lv=save.level.lv){
   return got;
 }
 // Bookkeeping for one collected card; finishPack replays exactly what createPending simulated.
-function collectCard(who,queue){
+function collectCard(who,queue,sim=false){
   binderIndex.invalidate(personKey(who));
   const key=personKey(who);
   if(!save.keys.includes(key))save.keys.push(key);
-  if(save.pending?.pack?.startsWith('shatter:')&&save.cyber?.foils?.[key]!=='shatter'&&typeof cyberController!=='undefined'){
-    cyberController?.mintShatterForCard?.(who,key);
+  if(!sim&&typeof cyberController!=='undefined'){
+    const pk=String(save.pending?.pack||'');
+    if(pk.startsWith('shatter:')){
+      if(save.cyber?.foils?.[key]!=='shatter')cyberController?.mintShatterForCard?.(who,key);
+    }else if(pk.startsWith('fxAll:')||pk.startsWith('fxHigh:')){
+      cyberController?.rollFoilForPack?.(who,key);
+    }else if(pk){
+      cyberController?.rollNaturalShatter?.(who,key);
+    }
+    cyberController?.syncCollectionMilestones?.();
   }
   save.wishHistory=rememberWish(save.wishHistory,who.wishId);
   if(who.wishId&&who.wishId!==loadPerson(key).wishId)save.cardWishes[key]=who.wishId;
@@ -4804,12 +4814,12 @@ function drawPackRest(first,queue,packKey){
   const rest=[],progress=packPityProgress();
   save.keys=keep.keys.slice();
   try{
-    collectCard(first,queue);
+    collectCard(first,queue,true);
     advancePackPity(progress,first.tier);
     for(let n=1;n<total;n++){
       const next=drawFromPack(packKey,save.drama,progress.lv);
       const who=availableWish(next.person,new Set(save.wishHistory));
-      collectCard(who,next.queue);
+      collectCard(who,next.queue,true);
       advancePackPity(progress,who.tier);
       rest.push({key:personKey(who),wishId:who.wishId,queue:next.queue,tier:who.tier});
     }
@@ -5320,9 +5330,38 @@ function updateBinderCount(){
 function renderBinder(){
   const list=byId('binderList');
   const favored=new Set(save.favorites);
-  const ordered=binderIndex.query(save.keys,save.favorites,{query:binderSearch.value,region:binderRegion.value,
+  const foilsMap=save.cyber?.foils||{};
+  let ordered=binderIndex.query(save.keys,save.favorites,{query:binderSearch.value,region:binderRegion.value,
     era:binderEra.value,tier:binderTier,sort:Number(binderSortSelect.value)-1,favoritesOnly:binderFilter,language:LANG});
-  const filtered=!!(binderSearch.value.trim()||binderRegion.value||binderEra.value!==''||binderTier!==null);
+  // 特效筛选：查看已获得的高级带特效卡片
+  const foilCounts={any:0,holo:0,cracked:0,shatter:0};
+  for(const k of save.keys){
+    const f=foilsMap[k];
+    if(f==='holo'||f==='cracked'||f==='shatter'){foilCounts.any++;foilCounts[f]++;}
+  }
+  const foilBar=byId('binderFoilFilter');
+  if(foilBar){
+    const tabs=[
+      ['all','全部卡片'],
+      ['any',`✨ 全部特效 (${foilCounts.any})`],
+      ['holo',`✦ 闪卡 (${foilCounts.holo})`],
+      ['cracked',`❖ 碎卡 (${foilCounts.cracked})`],
+      ['shatter',`💎 碎闪 (${foilCounts.shatter})`],
+    ];
+    foilBar.innerHTML=tabs.map(([id,label])=>`<button type="button" class="binder-foil-btn" data-foil-filter="${id}" aria-pressed="${binderFoilFilter===id}">${label}</button>`).join('');
+  }
+  if(binderFoilFilter==='any')ordered=ordered.filter(k=>Boolean(foilsMap[k]));
+  else if(binderFoilFilter!=='all')ordered=ordered.filter(k=>foilsMap[k]===binderFoilFilter);
+  const mBar=byId('binderMilestoneBar');
+  if(mBar&&typeof cyberController!=='undefined'){
+    const mData=cyberController?.syncCollectionMilestones?.();
+    if(mData){
+      const doneCount=mData.status.filter(m=>m.total>0&&m.owned>=m.total).length;
+      mBar.hidden=false;
+      mBar.innerHTML=`<div class="binder-milestone-info"><strong>🏛 图鉴全收集里程碑（${doneCount}/${mData.status.length} 已达成）</strong><small>每集齐 1 组历史时代或稀有度历史人物 100%，解锁 1 次定向铸造碎闪资格</small></div><button type="button" class="arc-btn ${mData.tokens>0?'seal':''}" id="openMilestoneForgeBtn">💎 定向铸造碎闪${mData.tokens>0?` (${mData.tokens})`:''}</button>`;
+    }
+  }
+  const filtered=!!(binderSearch.value.trim()||binderRegion.value||binderEra.value!==''||binderTier!==null||binderFoilFilter!=='all');
   const matches=byId('binderMatches');matches.hidden=!filtered;
   matches.textContent=tr('匹配卡片')+'：'+number(ordered.length);
   tierFilter.classList.toggle('active',binderTier!==null);
@@ -5341,9 +5380,9 @@ function renderBinder(){
   domI18n.html(list,people.map((p,i)=>{
     const key=personKey(p),active=favored.has(key);
     const foil=save.cyber?.foils?.[key]||null;
-    const block=foil==='shatter'?(save.cyber?.chain?.find(b=>b.cardKey===key)||null):null;
+    const block=(foil==='shatter'&&p.tier===4)?(save.cyber?.chain?.find(b=>b.cardKey===key)||null):null;
     const label=active?'取消收藏':'收藏档案';
-    return `<article class="binder-card rarity-frame ${RARITIES[p.tier].key}${foilClassName(foil)}" style="--i:${Math.min(i,12)}">
+    return `<article class="binder-card rarity-frame ${RARITIES[p.tier].key}${foilClassName(foil,p.tier)}" style="--i:${Math.min(i,12)}">
       <button type="button" class="binder-open" data-person="${key}">
         <span class="thumb"><canvas width="336" height="176" aria-hidden="true"></canvas></span>
         <span class="binder-meta"><strong>${safe(nameOf(p))}${foilBadgeMarkup(foil,block)}</strong><small>${birthplaceMarkup(p)} · <span>${Math.floor(p.age/12)||p.age}${p.age>=12?'岁':'个月'}</span></small></span>
@@ -5526,6 +5565,23 @@ byId('binderButton').addEventListener('click',()=>{
 });
 byId('allTab').addEventListener('click',()=>{sfx('tick');binderFilter=false;binderPage=0;renderBinder();});
 byId('favoritesTab').addEventListener('click',()=>{sfx('tick');binderFilter=true;binderPage=0;renderBinder();});
+byId('binderFoilFilter')?.addEventListener('click',event=>{
+  const btn=event.target.closest('[data-foil-filter]');if(!btn)return;
+  sfx('tick');binderFoilFilter=btn.dataset.foilFilter||'all';binderPage=0;renderBinder();
+});
+byId('binderMilestoneBar')?.addEventListener('click',event=>{
+  if(!event.target.closest('#openMilestoneForgeBtn'))return;
+  sfx('nav');cyberController?.openMilestoneForgeModal?.();
+});
+card.addEventListener('pointermove',event=>{
+  if(!card.classList.contains('cyber-foil-shatter'))return;
+  const r=card.getBoundingClientRect();
+  if(!r.width||!r.height)return;
+  const mx=((event.clientX-r.left)/r.width*100).toFixed(1)+'%';
+  const my=((event.clientY-r.top)/r.height*100).toFixed(1)+'%';
+  card.style.setProperty('--mx',mx);
+  card.style.setProperty('--my',my);
+});
 for(const [element,event] of [[binderSearch,'input'],[binderRegion,'change'],[binderEra,'change']]){
   element.addEventListener(event,()=>{binderPage=0;renderBinder();});
 }
@@ -6579,51 +6635,51 @@ const trophyText=(track,n)=>{
   return copy?[copy[0],copy[1].replace('{n}',number(n))]:[track.name,track.goal(n)];
 };
 const TROPHY_TRACKS=[
-  {id:'open',name:'开包',goal:n=>`开启 ${n} 包`,steps:[[50,TW],[300,TB],[1000,TP],[2500,TO],[3600,TX]],value:s=>save.draws},
-  {id:'cards',name:'收藏',goal:n=>`拥有 ${n} 张卡`,steps:[[50,TW],[300,TB],[1000,TP],[2500,TO],[3600,TX]],value:s=>save.keys.length},
-  {id:'level',name:'等级',goal:n=>`升到 ${n} 级`,steps:[[10,TW],[30,TB],[80,TP],[110,TO],[160,TX]],value:s=>levelShown.lv},
-  {id:'r',name:'R',goal:n=>`拥有 ${n} 张 R`,steps:[[10,TW],[100,TB],[300,TP],[800,TO],[1200,TX]],value:s=>s.tiers[1]},
-  {id:'sr',name:'SR',goal:n=>`拥有 ${n} 张 SR`,steps:[[1,TW],[20,TB],[80,TP],[250,TO],[350,TX]],value:s=>s.tiers[2]},
-  {id:'ssr',name:'SSR',goal:n=>`拥有 ${n} 张 SSR`,steps:[[1,TB],[5,TP],[15,TO],[25,TX]],value:s=>s.tiers[3]},
-  {id:'ur',name:'UR',goal:n=>`拥有 ${n} 张 UR`,steps:[[1,TP],[3,TO],[6,TX]],value:s=>s.tiers[4]},
+  {id:'open',name:'开包',goal:n=>`开启 ${n} 包`,steps:[[30,TW],[150,TB],[500,TP],[1500,TX]],value:s=>save.draws},
+  {id:'cards',name:'收藏',goal:n=>`拥有 ${n} 张卡`,steps:[[30,TW],[150,TB],[500,TP],[1500,TX]],value:s=>save.keys.length},
+  {id:'level',name:'等级',goal:n=>`升到 ${n} 级`,steps:[[8,TW],[25,TB],[60,TP],[120,TX]],value:s=>levelShown.lv},
+  {id:'r',name:'R',goal:n=>`拥有 ${n} 张 R`,steps:[[10,TW],[60,TB],[200,TP],[600,TX]],value:s=>s.tiers[1]},
+  {id:'sr',name:'SR',goal:n=>`拥有 ${n} 张 SR`,steps:[[3,TW],[20,TB],[70,TP],[200,TX]],value:s=>s.tiers[2]},
+  {id:'ssr',name:'SSR',goal:n=>`拥有 ${n} 张 SSR`,steps:[[1,TB],[5,TP],[18,TX]],value:s=>s.tiers[3]},
+  {id:'ur',name:'UR',goal:n=>`拥有 ${n} 张 UR`,steps:[[1,TP],[4,TX]],value:s=>s.tiers[4]},
   {id:'rainbow',name:'全家福',goal:n=>`集齐 ${n} 种稀有度`,steps:[[5,TP]],value:s=>s.tiers.filter(Boolean).length},
-  {id:'places',name:'环游',goal:n=>`收集 ${n} 个地区的人`,steps:[[20,TW],[40,TB],[55,TP],[63,TO],[66,TX]],value:s=>s.places},
-  {id:'home',name:'同乡会',goal:n=>`同一个地区收集 ${n} 人`,steps:[[30,TW],[100,TB],[250,TP],[450,TO],[500,TX]],value:s=>s.placeMax},
-  {id:'eras',name:'穿越',goal:n=>`五个时代各收集 ${n} 人`,steps:[[10,TW],[50,TB],[150,TP],[350,TO],[480,TX]],value:s=>s.eraMin},
-  {id:'old',name:'上古',goal:n=>`收集 ${n} 个公元前 5000 年以前出生的人`,steps:[[10,TW],[50,TB],[150,TP],[400,TO],[480,TX]],value:s=>s.old},
-  {id:'now',name:'同时代',goal:n=>`收集 ${n} 个 1950 年以后出生的人`,steps:[[10,TW],[40,TB],[120,TP],[300,TO],[350,TX]],value:s=>s.now},
-  {id:'roles',name:'百业',goal:n=>`收集 ${n} 种职业`,steps:[[40,TW],[80,TB],[110,TP],[135,TO],[145,TX]],value:s=>s.roles},
-  {id:'elders',name:'长寿',goal:n=>`收集 ${n} 位活过 80 岁的人`,steps:[[5,TW],[20,TB],[60,TP],[150,TO],[180,TX]],value:s=>s.elders},
-  {id:'century',name:'百岁',goal:n=>`收集 ${n} 位活过 100 岁的人`,steps:[[1,TP],[3,TO],[5,TX]],value:s=>s.century},
-  {id:'babies',name:'襁褓',goal:n=>`收集 ${n} 个不满 1 岁的人`,steps:[[30,TW],[150,TB],[500,TP],[1200,TO],[1500,TX]],value:s=>s.babies},
-  {id:'talents',name:'博学',goal:n=>`收集 ${n} 种不同的天赋`,steps:[[60,TW],[120,TB],[170,TP],[200,TO],[212,TX]],value:s=>s.talents},
-  {id:'gifted',name:'多才',goal:n=>`拥有 ${n} 张带 3 个以上天赋的卡`,steps:[[10,TW],[60,TB],[250,TP],[700,TO],[900,TX]],value:s=>s.gifted},
-  {id:'genius',name:'天纵',goal:n=>`拥有 ${n} 个 SSR 以上的天赋`,steps:[[1,TB],[5,TP],[12,TO],[15,TX]],value:s=>s.genius},
-  {id:'peak',name:'极致',goal:n=>`拥有 ${n} 张单项属性达到 SSR 的卡`,steps:[[1,TB],[10,TP],[40,TO],[60,TX]],value:s=>s.peak},
-  {id:'hex',name:'六边形',goal:n=>`拥有 ${n} 张六项属性都不低于 60 的卡`,steps:[[1,TB],[10,TP],[40,TO],[70,TX]],value:s=>s.hex},
-  attrTrack('body',0,'强健',[[20,TW],[100,TB],[300,TP],[800,TO],[1200,TX]]),attrTrack('mind',1,'聪慧',[[20,TW],[100,TB],[300,TP],[800,TO],[1200,TX]]),
-  attrTrack('joy',2,'喜乐',[[20,TW],[100,TB],[250,TP],[700,TO],[960,TX]]),attrTrack('fame',3,'闻名',[[1,TB],[3,TP],[8,TO],[12,TX]]),
-  attrTrack('looks',4,'俊美',[[10,TW],[60,TB],[200,TP],[500,TO],[720,TX]]),attrTrack('luck',5,'幸运',[[5,TW],[20,TB],[60,TP],[150,TO],[210,TX]]),
-  {id:'kinds',name:'尝鲜',goal:n=>`开过 ${n} 种卡包`,steps:[[3,TW],[10,TB],[25,TP],[40,TO],[55,TX]],value:s=>save.trophy.kinds.length},
-  {id:'ten',name:'豪气',goal:n=>`开启 ${n} 个 10 张的卡包`,steps:[[1,TB],[5,TP],[20,TO],[30,TX]],value:s=>tn('ten')},
-  {id:'gold',name:'淘金',goal:n=>`开启 ${n} 个黄金包`,steps:[[1,TW],[5,TB],[15,TP],[30,TO],[36,TX]],value:s=>tn('gold')},
-  {id:'blue',name:'识货',goal:n=>`开启 ${n} 个稀有类卡包`,steps:[[3,TW],[15,TB],[50,TP],[120,TO],[150,TX]],value:s=>tn('blue')},
-  {id:'twin',name:'双喜',goal:n=>`${n} 次在一包里开出 2 张以上 SR`,steps:[[1,TB],[5,TP],[15,TO],[24,TX]],value:s=>tn('twin')},
-  {id:'hot',name:'欧气',goal:n=>`连续 ${n} 包都开出 R 以上`,steps:[[3,TW],[5,TB],[7,TP],[9,TO],[10,TX]],value:s=>tn('hotMax')},
-  {id:'night',name:'夜猫子',goal:n=>`在凌晨 0–5 点开启 ${n} 包`,steps:[[1,TB],[20,TP],[60,TO],[90,TX]],value:s=>tn('night')},
-  {id:'dawn',name:'早起',goal:n=>`在清晨 5–8 点开启 ${n} 包`,steps:[[1,TB],[20,TP],[60,TO],[90,TX]],value:s=>tn('dawn')},
-  {id:'streak',name:'常来',goal:n=>`连续 ${n} 天开包`,steps:[[2,TW],[4,TB],[7,TP],[14,TO],[20,TX]],value:s=>tn('streak')},
-  {id:'market',name:'常客',goal:n=>`在市场领取 ${n} 包`,steps:[[10,TW],[40,TB],[100,TP],[250,TO],[300,TX]],value:s=>tn('market')},
-  {id:'refresh',retired:true,name:'挑剔',goal:n=>`刷新货架 ${n} 次`,steps:[[5,TW],[20,TB],[60,TP],[150,TO],[180,TX]],value:s=>tn('refresh')},
-  {id:'past',name:'前世',goal:n=>`回忆起 ${n} 个前世`,steps:[[1,TB],[5,TP],[15,TO],[24,TX]],value:s=>Object.keys(save.pastLives??{}).length},
-  {id:'namesake',name:'同名',goal:n=>`找到 ${n} 个同名的人`,steps:[[1,TB],[5,TP],[15,TO],[24,TX]],value:s=>Object.keys(save.nameOverrides??{}).length},
-  {id:'fav',name:'心头好',goal:n=>`收藏 ${n} 张卡`,steps:[[5,TW],[20,TB],[50,TP],[100,TO],[120,TX]],value:s=>save.favorites.length},
-  {id:'shares',name:'分享',goal:n=>`分享 ${n} 次卡片`,steps:[[1,TW],[5,TB],[20,TP],[50,TO],[60,TX]],value:s=>tn('shares')},
-  {id:'gifts',name:'礼物',goal:n=>`领取 ${n} 份礼物`,steps:[[1,TB],[5,TP],[15,TO],[24,TX]],value:s=>tn('gifts')},
-  {id:'ads',retired:true,name:'支持',goal:n=>`${n} 次`,steps:[[3,TW],[10,TB],[30,TP],[80,TO],[120,TX]],value:s=>tn('ads')},
-  {id:'centuries',steps:[[10,TW],[40,TB],[120,TP],[300,TO],[500,TX]],value:s=>s.centuries},
-  {id:'silver',steps:[[1,TB],[3,TP],[8,TO],[16,TX]],value:s=>s.silver},
-  {id:'total',name:'奖杯',goal:n=>`获得 ${n} 个奖杯`,steps:[[20,TW],[50,TB],[90,TP],[140,TO],[190,TX]],value:s=>s.total},
+  {id:'places',name:'环游',goal:n=>`收集 ${n} 个地区的人`,steps:[[15,TW],[35,TB],[52,TP],[64,TX]],value:s=>s.places},
+  {id:'home',name:'同乡会',goal:n=>`同一个地区收集 ${n} 人`,steps:[[20,TW],[80,TB],[200,TP],[400,TX]],value:s=>s.placeMax},
+  {id:'eras',name:'穿越',goal:n=>`五个时代各收集 ${n} 人`,steps:[[8,TW],[35,TB],[100,TP],[280,TX]],value:s=>s.eraMin},
+  {id:'old',name:'上古',goal:n=>`收集 ${n} 个公元前 5000 年以前出生的人`,steps:[[8,TW],[35,TB],[120,TP],[300,TX]],value:s=>s.old},
+  {id:'now',name:'同时代',goal:n=>`收集 ${n} 个 1950 年以后出生的人`,steps:[[8,TW],[35,TB],[100,TP],[260,TX]],value:s=>s.now},
+  {id:'roles',name:'百业',goal:n=>`收集 ${n} 种职业`,steps:[[30,TW],[65,TB],[105,TP],[135,TX]],value:s=>s.roles},
+  {id:'elders',name:'长寿',goal:n=>`收集 ${n} 位活过 80 岁的人`,steps:[[5,TW],[20,TB],[60,TP],[150,TX]],value:s=>s.elders},
+  {id:'century',name:'百岁',goal:n=>`收集 ${n} 位活过 100 岁的人`,steps:[[1,TP],[4,TX]],value:s=>s.century},
+  {id:'babies',name:'襁褓',goal:n=>`收集 ${n} 个不满 1 岁的人`,steps:[[20,TW],[100,TB],[320,TP],[800,TX]],value:s=>s.babies},
+  {id:'talents',name:'博学',goal:n=>`收集 ${n} 种不同的天赋`,steps:[[50,TW],[110,TB],[165,TP],[205,TX]],value:s=>s.talents},
+  {id:'gifted',name:'多才',goal:n=>`拥有 ${n} 张带 3 个以上天赋的卡`,steps:[[10,TW],[50,TB],[180,TP],[500,TX]],value:s=>s.gifted},
+  {id:'genius',name:'天纵',goal:n=>`拥有 ${n} 个 SSR 以上的天赋`,steps:[[1,TB],[5,TP],[12,TX]],value:s=>s.genius},
+  {id:'peak',name:'极致',goal:n=>`拥有 ${n} 张单项属性达到 SSR 的卡`,steps:[[1,TB],[10,TP],[40,TX]],value:s=>s.peak},
+  {id:'hex',name:'六边形',goal:n=>`拥有 ${n} 张六项属性都不低于 60 的卡`,steps:[[1,TB],[10,TP],[45,TX]],value:s=>s.hex},
+  attrTrack('body',0,'强健',[[15,TW],[80,TB],[240,TP],[650,TX]]),attrTrack('mind',1,'聪慧',[[15,TW],[80,TB],[240,TP],[650,TX]]),
+  attrTrack('joy',2,'喜乐',[[15,TW],[75,TB],[200,TP],[550,TX]]),attrTrack('fame',3,'闻名',[[1,TB],[4,TP],[10,TX]]),
+  attrTrack('looks',4,'俊美',[[10,TW],[50,TB],[160,TP],[450,TX]]),attrTrack('luck',5,'幸运',[[5,TW],[20,TB],[60,TP],[160,TX]]),
+  {id:'kinds',name:'尝鲜',goal:n=>`开过 ${n} 种卡包`,steps:[[3,TW],[10,TB],[25,TP],[45,TX]],value:s=>save.trophy.kinds.length},
+  {id:'ten',name:'豪气',goal:n=>`开启 ${n} 个 10 张的卡包`,steps:[[1,TB],[5,TP],[20,TX]],value:s=>tn('ten')},
+  {id:'gold',name:'淘金',goal:n=>`开启 ${n} 个黄金包`,steps:[[1,TW],[5,TB],[15,TP],[30,TX]],value:s=>tn('gold')},
+  {id:'blue',name:'识货',goal:n=>`开启 ${n} 个稀有类卡包`,steps:[[3,TW],[15,TB],[50,TP],[120,TX]],value:s=>tn('blue')},
+  {id:'twin',name:'双喜',goal:n=>`${n} 次在一包里开出 2 张以上 SR`,steps:[[1,TB],[5,TP],[18,TX]],value:s=>tn('twin')},
+  {id:'hot',name:'欧气',goal:n=>`连续 ${n} 包都开出 R 以上`,steps:[[3,TW],[5,TB],[7,TP],[10,TX]],value:s=>tn('hotMax')},
+  {id:'night',name:'夜猫子',goal:n=>`在凌晨 0–5 点开启 ${n} 包`,steps:[[1,TB],[15,TP],[50,TX]],value:s=>tn('night')},
+  {id:'dawn',name:'早起',goal:n=>`在清晨 5–8 点开启 ${n} 包`,steps:[[1,TB],[15,TP],[50,TX]],value:s=>tn('dawn')},
+  {id:'streak',name:'常来',goal:n=>`连续 ${n} 天开包`,steps:[[2,TW],[4,TB],[7,TP],[15,TX]],value:s=>tn('streak')},
+  {id:'market',name:'常客',goal:n=>`在市场领取 ${n} 包`,steps:[[10,TW],[35,TB],[90,TP],[220,TX]],value:s=>tn('market')},
+  {id:'refresh',retired:true,name:'挑剔',goal:n=>`刷新货架 ${n} 次`,steps:[[5,TW],[20,TB],[60,TP],[150,TX]],value:s=>tn('refresh')},
+  {id:'past',name:'前世',goal:n=>`回忆起 ${n} 个前世`,steps:[[1,TB],[5,TP],[15,TX]],value:s=>Object.keys(save.pastLives??{}).length},
+  {id:'namesake',name:'同名',goal:n=>`找到 ${n} 个同名的人`,steps:[[1,TB],[5,TP],[15,TX]],value:s=>Object.keys(save.nameOverrides??{}).length},
+  {id:'fav',name:'心头好',goal:n=>`收藏 ${n} 张卡`,steps:[[5,TW],[20,TB],[50,TP],[100,TX]],value:s=>save.favorites.length},
+  {id:'shares',name:'分享',goal:n=>`分享 ${n} 次卡片`,steps:[[1,TW],[5,TB],[20,TP],[50,TX]],value:s=>tn('shares')},
+  {id:'gifts',name:'礼物',goal:n=>`领取 ${n} 份礼物`,steps:[[1,TB],[5,TP],[15,TX]],value:s=>tn('gifts')},
+  {id:'ads',retired:true,name:'支持',goal:n=>`${n} 次`,steps:[[3,TW],[10,TB],[30,TP],[80,TX]],value:s=>tn('ads')},
+  {id:'centuries',steps:[[10,TW],[40,TB],[120,TP],[320,TX]],value:s=>s.centuries},
+  {id:'silver',steps:[[1,TB],[4,TP],[12,TX]],value:s=>s.silver},
+  {id:'total',name:'奖杯',goal:n=>`获得 ${n} 个奖杯`,steps:[[15,TW],[40,TB],[80,TP],[130,TX]],value:s=>s.total},
 ];
 const stepGoal=(track,k)=>track.steps[k][0],stepGrade=(track,k)=>k<0?-1:track.steps[k][1];
 let trophyProgress=null;
@@ -6706,7 +6762,7 @@ function checkTrophies(quiet=false){
     const seen=save.trophy.seen[s.track.id]??0;
     if(s.reached>seen){
       save.trophy.seen[s.track.id]=s.reached;changed=true;
-      if(!quiet){for(let step=seen;step<s.reached;step++){const tier=stepGrade(s.track,step),before=save.level.lv;gainExp(tier);if(save.level.lv>before)trophyUpgradePending=true;dockCharges.push(chargeItem(tier,'dock','奖杯'));}bannerQueue.push({track:s.track,level:s.reached-1});}
+      if(!quiet){for(let step=seen;step<s.reached;step++){const tier=stepGrade(s.track,step),before=save.level.lv;gainExp(tier);if(save.level.lv>before)trophyUpgradePending=true;dockCharges.push(chargeItem(tier,'dock','奖杯'));if(typeof cyberController!=='undefined')cyberController?.grantTrophyReward?.(tier);}bannerQueue.push({track:s.track,level:s.reached-1});}
     }
   }
   if(changed){storeSave();nextBanner();flushTrophyExp();}
@@ -6734,6 +6790,12 @@ function trophyOnPack(packKey,people){ // counted at the tear; banners wait for 
   const h=new Date().getHours();if(h<5)add('night');else if(h<8)add('dawn');
 }
 // ---- the trophy screen ----
+function trophyRewardLabel(grade){
+  if(grade<=0)return '<span class="t-reward g0">奖：1 随机包</span>';
+  if(grade===1)return '<span class="t-reward g1">奖：2 随机包</span>';
+  if(grade===2)return '<span class="t-reward g2">奖：全稀有度特效包</span>';
+  return '<span class="t-reward g4">奖：SSR/UR 特效包</span>';
+}
 function renderTrophies(states=trophyStates()){
   const rows=states.slice().sort((a,b)=>a.done-b.done||b.ratio-a.ratio||b.reached-a.reached);
   const got=states.reduce((n,s)=>n+s.reached,0),all=states.reduce((n,s)=>n+s.track.steps.length,0);
@@ -6741,7 +6803,8 @@ function renderTrophies(states=trophyStates()){
   domI18n.html(byId('trophyList'),rows.map((s,i)=>{
     const {track}=s,pips=track.steps.map((_,k)=>`<i class="${k<s.reached?'on':''}"></i>`).join('');
     const [name,goal]=trophyText(track,s.target),custom=I18N[LANG].ui.trophy[track.id]?' custom-goal':'';
-    return `<div class="trophy-row${custom}${s.done?' done':''}${s.reached?'':' none'}" style="--i:${Math.min(i,14)}">${cupIcon(stepGrade(track,s.reached-1))}<div class="t-main"><div class="t-head"><b>${name}</b><span class="t-pips">${pips}</span></div><div class="t-goal">${goal}</div>${s.done?'':`<div class="t-bar"><i style="width:${Math.round(s.ratio*100)}%"></i></div>`}</div>${s.done?'':`<span class="t-num">${number(Math.min(s.value,s.target))}/${number(s.target)}</span>`}</div>`;
+    const nextGrade=stepGrade(track,s.level);
+    return `<div class="trophy-row${custom}${s.done?' done':''}${s.reached?'':' none'}" style="--i:${Math.min(i,14)}">${cupIcon(stepGrade(track,s.reached-1))}<div class="t-main"><div class="t-head"><b>${name}</b>${s.done?'':trophyRewardLabel(nextGrade)}<span class="t-pips">${pips}</span></div><div class="t-goal">${goal}</div>${s.done?'':`<div class="t-bar"><i style="width:${Math.round(s.ratio*100)}%"></i></div>`}</div>${s.done?'':`<span class="t-num">${number(Math.min(s.value,s.target))}/${number(s.target)}</span>`}</div>`;
   }).join(''));
 }
 function showTrophies(){
@@ -6752,7 +6815,7 @@ byId('trophyButton').addEventListener('click',showTrophies);
 document.body.dataset.screen??=screen;
 
 // Retain the existing dry-streak achievement.
-if(!TROPHY_TRACKS.some(t=>t.id==='dry'))TROPHY_TRACKS.push(  {id:'dry',name:'非酋',goal:n=>`连续 ${n} 包只开出 N`,steps:[[8,TB],[12,TP],[15,TO],[16,TX]],value:s=>tn('dryMax')});
+if(!TROPHY_TRACKS.some(t=>t.id==='dry'))TROPHY_TRACKS.push(  {id:'dry',name:'非酋',goal:n=>`连续 ${n} 包只开出 N`,steps:[[8,TB],[12,TP],[16,TX]],value:s=>tn('dryMax')});
 trophyReady=true;
 checkTrophies(trophyFirstRun);
 if(!save.draws&&!save.keys.length&&pending&&pending.tier>0&&!packKind(save.currentPack).famous){pending=null;save.pending=null;createPending();}
@@ -7033,8 +7096,42 @@ paintLangButton();
 fitTitle();
 fitDock();
 
-// 初始化赛博扩展（功能开关面板、市场倒计时自动领包、欧皇弹幕、赛博炼丹炉、3v3 斗兽场）
-const RANDOM_REWARD_POOL = Object.keys(PACK_KINDS).filter((k) => k !== 'past' && k !== 'namesake' && k !== 'gold' && k !== 'shatter');
+// 初始化赛博扩展（功能开关面板、市场倒计时自动领包、欧皇弹幕、赛博炼丹炉、3v3 斗兽场、奖杯发包、全收集里程碑）
+const RANDOM_REWARD_POOL = Object.keys(PACK_KINDS).filter((k) => k !== 'past' && k !== 'namesake' && k !== 'gold' && k !== 'shatter' && k !== 'fxAll' && k !== 'fxHigh');
+const ERA_MILESTONE_LABELS = ['远古时代', '古代时代', '中世纪', '近代时代', '现代时代'];
+const HISTORICAL_MILESTONE_SETS = (() => {
+  const byEra = Array.from({ length: 5 }, () => new Set());
+  const byTier = Array.from({ length: 5 }, () => new Set());
+  for (let t = 0; t < HISTORICAL_TIERS.length; t++) {
+    for (const [, entry] of HISTORICAL_TIERS[t]) {
+      const id = entry.identity.id;
+      if (retiredHistoricalIds.has(id)) continue;
+      byTier[t].add(id);
+      const era = COLLECTION_ERA_STARTS.filter((y) => entry.identity.birth >= y).length;
+      if (byEra[era]) byEra[era].add(id);
+    }
+  }
+  return { byEra, byTier };
+})();
+function getCollectionMilestones() {
+  const ownedIds = new Set(save.keys.map((k) => Number(String(k).split(':')[0])));
+  const list = [];
+  for (let e = 0; e < 5; e++) {
+    const set = HISTORICAL_MILESTONE_SETS.byEra[e];
+    if (!set.size) continue;
+    let owned = 0;
+    for (const id of set) if (ownedIds.has(id)) owned++;
+    list.push({ id: `era-${e}`, label: `${ERA_MILESTONE_LABELS[e]}全图鉴`, owned, total: set.size });
+  }
+  for (let t = 1; t < 5; t++) {
+    const set = HISTORICAL_MILESTONE_SETS.byTier[t];
+    if (!set.size) continue;
+    let owned = 0;
+    for (const id of set) if (ownedIds.has(id)) owned++;
+    list.push({ id: `tier-${t}`, label: `${RARITIES[t].key} 历史名人全收集`, owned, total: set.size });
+  }
+  return list;
+}
 const cyberController = initCyberFeatures({
   getSave: () => save,
   storeSave,
@@ -7045,6 +7142,7 @@ const cyberController = initCyberFeatures({
   openDialog,
   navigationLocked,
   loadCollectedPerson,
+  getCollectionMilestones,
   gainExp: (tier) => { gainExp(tier); levelShown.lv = save.level.lv; levelShown.charge = save.level.charge; levelShown.tints = (save.level.tints ?? []).slice(); renderLevel(); },
   getMarketTiming: () => {
     const now = Date.now(), m = marketState(now);

@@ -200,6 +200,11 @@
 }
 
 /* ===== 4. 通用档案馆弹窗卡片（开关 / 炼丹炉 / 斗兽场） ===== */
+dialog.cyber-wide-dialog {
+  width: min(calc(100% - 28px), 780px) !important;
+  max-height: min(92vh, 880px) !important;
+}
+
 .cyber-panel,
 .furnace-wrap,
 .arena-wrap {
@@ -384,57 +389,134 @@
 .furnace-altar {
   position: relative;
   width: 100%;
-  height: 292px;
-  border-radius: 16px;
-  background: radial-gradient(circle at 50% 52%, #fffaf0 0%, var(--arc-paper, #f5eee1) 75%);
-  border: 1px solid var(--arc-line, #d8cdb4);
+  height: 368px;
+  border-radius: 18px;
+  background: radial-gradient(circle at 50% 52%, #fffcf4 0%, var(--arc-paper, #f5eee1) 74%, #eadec7 100%);
+  border: 1px solid var(--arc-gold-soft, #dcbd84);
+  box-shadow: inset 0 0 32px rgba(150, 103, 44, 0.1);
   overflow: hidden;
+  --circle-accent: #5e8f8c;
+  --circle-glow: rgba(94, 143, 140, 0.35);
 }
 
-.furnace-lines {
+.furnace-altar.flame-tier-0 { --circle-accent: #5c918b; --circle-glow: rgba(92, 145, 139, 0.35); }
+.furnace-altar.flame-tier-1 { --circle-accent: #2c7be5; --circle-glow: rgba(44, 123, 229, 0.45); }
+.furnace-altar.flame-tier-2 { --circle-accent: #8b46d9; --circle-glow: rgba(139, 70, 217, 0.5); }
+.furnace-altar.flame-tier-3 { --circle-accent: #c9861b; --circle-glow: rgba(217, 145, 32, 0.6); }
+.furnace-altar.flame-tier-4 { --circle-accent: #b8336a; --circle-glow: rgba(196, 66, 168, 0.65); }
+
+.furnace-circle {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
+  z-index: 1;
 }
 
-.furnace-lines line {
-  stroke: var(--arc-line, #d8cdb4);
-  stroke-width: 1.5;
-  stroke-dasharray: 4 4;
-  transition: stroke 0.2s ease, stroke-width 0.2s ease;
+.furnace-circle .mc-ring-outer {
+  transform-origin: 200px 200px;
+  animation: mcSpinCw 32s linear infinite;
 }
 
-.furnace-lines line.lit {
-  stroke: var(--arc-gold, #96672c);
+.furnace-circle .mc-ring-inner {
+  transform-origin: 200px 200px;
+  animation: mcSpinCcw 20s linear infinite;
+}
+
+.furnace-altar.ready .furnace-circle .mc-ring-outer {
+  animation-duration: 14s;
+}
+
+.furnace-altar.ready .furnace-circle .mc-ring-inner {
+  animation-duration: 9s;
+}
+
+.furnace-altar.igniting .furnace-circle .mc-ring-outer {
+  animation-duration: 3s;
+}
+
+.furnace-circle .mc-stroke {
+  stroke: var(--circle-accent);
+  opacity: 0.36;
+  transition: stroke 0.25s ease, opacity 0.25s ease;
+}
+
+.furnace-circle .mc-star {
+  stroke: var(--circle-accent);
+  stroke-width: 1.4;
+  fill: none;
+  opacity: 0.34;
+  transition: stroke 0.25s ease, opacity 0.25s ease, filter 0.25s ease;
+}
+
+.furnace-altar.ready .furnace-circle .mc-star {
+  opacity: 0.88;
+  filter: drop-shadow(0 0 6px var(--circle-glow));
+}
+
+.furnace-circle .mc-ray {
+  stroke: var(--circle-accent);
+  stroke-width: 1.2;
+  stroke-dasharray: 4 5;
+  opacity: 0.28;
+  transition: stroke 0.2s ease, opacity 0.2s ease, stroke-width 0.2s ease;
+}
+
+.furnace-circle .mc-ray.lit {
   stroke-width: 2.2;
   stroke-dasharray: none;
+  opacity: 0.9;
+  filter: drop-shadow(0 0 5px var(--circle-glow));
+}
+
+.furnace-circle .mc-node {
+  fill: var(--arc-card, #fbf7ee);
+  stroke: var(--circle-accent);
+  stroke-width: 1.6;
+  opacity: 0.55;
+  transition: fill 0.2s ease, opacity 0.2s ease;
+}
+
+.furnace-circle .mc-node.lit {
+  fill: var(--circle-accent);
+  opacity: 1;
+}
+
+@keyframes mcSpinCw {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes mcSpinCcw {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
 }
 
 .furnace-center {
   position: absolute;
   left: 50%;
-  top: 53%;
+  top: 52%;
   transform: translate(-50%, -50%);
-  width: 148px;
-  height: 148px;
+  width: 204px;
+  height: 204px;
   display: flex;
   align-items: center;
   justify-content: center;
   pointer-events: none;
+  z-index: 2;
 }
 
 .furnace-flame-wrap {
   position: absolute;
   left: 50%;
-  top: 44%;
+  top: 42%;
   transform: translate(-50%, -50%);
-  width: 184px;
-  height: 184px;
+  width: 262px;
+  height: 262px;
   pointer-events: none;
-  z-index: 1;
-  opacity: 0.78;
+  z-index: 2;
+  opacity: 0.82;
   transition: transform 0.3s ease, filter 0.35s ease, opacity 0.3s ease;
 }
 
@@ -529,8 +611,8 @@
 .furnace-center img.furnace-body {
   position: relative;
   z-index: 2;
-  width: 132px;
-  height: 132px;
+  width: 184px;
+  height: 184px;
   object-fit: contain;
   transition: transform 0.2s ease, filter 0.25s ease;
 }
@@ -559,29 +641,92 @@
 
 .furnace-slot {
   position: absolute;
-  width: 84px;
-  min-height: 52px;
-  padding: 5px 5px;
-  border-radius: 10px;
-  border: 1px dashed var(--arc-line, #d8cdb4);
+  width: 118px;
+  min-height: 58px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  border: 1.5px dashed var(--arc-line, #d8cdb4);
   background: rgba(251, 247, 238, 0.94);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
+  z-index: 3;
   color: var(--arc-ink-2, #5c5460);
-  box-shadow: 0 3px 10px -6px rgba(42, 28, 16, 0.28);
-  transition: border-color 0.16s ease, transform 0.14s ease;
+  box-shadow: 0 4px 12px -6px rgba(42, 28, 16, 0.32);
+  transition: border-color 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease;
 }
 
-.furnace-slot.pos-0 { left: 50%; top: 10px; transform: translateX(-50%); }
-.furnace-slot.pos-1 { right: 10px; top: 86px; }
-.furnace-slot.pos-2 { right: 28px; bottom: 12px; }
-.furnace-slot.pos-3 { left: 28px; bottom: 12px; }
-.furnace-slot.pos-4 { left: 10px; top: 86px; }
+.furnace-slot.pos-0 { left: 50%; top: 14px; transform: translateX(-50%); }
+.furnace-slot.pos-1 { right: 24px; top: 126px; }
+.furnace-slot.pos-2 { right: 64px; bottom: 26px; }
+.furnace-slot.pos-3 { left: 64px; bottom: 26px; }
+.furnace-slot.pos-4 { left: 24px; top: 126px; }
+
+.furnace-tier-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.furnace-tier-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 7px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--arc-line, #d8cdb4);
+  background: var(--arc-paper, #f5eee1);
+  color: var(--arc-ink-2, #5c5460);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+
+.furnace-tier-btn:hover {
+  border-color: var(--arc-gold, #96672c);
+  transform: translateY(-1px);
+}
+
+.furnace-tier-btn.active {
+  border-color: var(--arc-gold, #96672c);
+  background: #f5e5c4;
+  color: var(--arc-ink, #221b25);
+  box-shadow: 0 2px 8px -4px rgba(150, 103, 44, 0.45);
+}
+
+.furnace-tier-btn em {
+  font-style: normal;
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--arc-card, #fbf7ee);
+  color: var(--arc-gold, #96672c);
+}
+
+.furnace-dup-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 13px;
+  border-radius: 11px;
+  background: var(--arc-paper, #f5eee1);
+  border: 1px solid var(--arc-line, #d8cdb4);
+  font-size: 12.5px;
+  color: var(--arc-ink-2, #5c5460);
+}
+
+.furnace-dup-summary b {
+  color: var(--arc-ink, #221b25);
+  font-size: 14px;
+}
 
 .furnace-slot.filled {
   border-style: solid;
@@ -1129,29 +1274,46 @@
   animation: cyberHoloShift 4.8s ease-in-out infinite;
 }
 
-/* --- 档位 3：游戏王碎闪卡（SHATTER：真实碎钻折射图层 + 动态棱镜星芒） --- */
+/* --- 档位 3：游戏王 Master Duel 镜碎（SHATTER / Royal Finish：大块菱形碎钻折射 + 珍珠虹彩斜扫 + 鼠标追光星芒） --- */
 .cyber-foil-shatter {
   position: relative;
   overflow: hidden;
+  --mx: 50%;
+  --my: 50%;
   box-shadow:
-    0 0 0 2px #f6d365,
-    0 0 18px rgba(164, 92, 255, 0.45),
-    0 0 28px rgba(56, 224, 255, 0.32) !important;
+    0 0 0 2px #f6e29b,
+    0 0 18px rgba(132, 212, 255, 0.45),
+    0 0 28px rgba(212, 118, 255, 0.35) !important;
+}
+
+.cyber-foil-shatter-ur {
+  box-shadow:
+    0 0 0 2.5px #ffe27a,
+    0 0 22px rgba(255, 210, 88, 0.65),
+    0 0 38px rgba(154, 92, 255, 0.5) !important;
 }
 
 .cyber-foil-shatter::before {
   content: '';
   position: absolute;
-  inset: -6%;
+  inset: -8%;
   border-radius: inherit;
   pointer-events: none;
   z-index: 4;
-  background-image: url('../../assets/images/shatter-foil.jpg');
-  background-size: 210px 210px;
-  background-position: 0 0;
+  background-image:
+    url('../../assets/images/shatter-foil.jpg'),
+    repeating-linear-gradient(
+      60deg,
+      rgba(255, 255, 255, 0.08) 0px,
+      rgba(255, 255, 255, 0.08) 2px,
+      transparent 2px,
+      transparent 16px
+    );
+  background-size: 220px 220px, 32px 32px;
+  background-position: calc(var(--mx) * 0.25) calc(var(--my) * 0.25), 0 0;
   mix-blend-mode: color-dodge;
-  opacity: 0.62;
-  animation: shatterDrift 5.5s ease-in-out infinite alternate;
+  opacity: 0.72;
+  animation: shatterDrift 5.2s ease-in-out infinite alternate;
 }
 
 .cyber-foil-shatter::after {
@@ -1162,18 +1324,121 @@
   pointer-events: none;
   z-index: 5;
   background:
+    radial-gradient(circle at var(--mx) var(--my), rgba(255, 255, 255, 0.62) 0%, rgba(164, 240, 255, 0.24) 22%, transparent 56%),
     linear-gradient(
       118deg,
-      transparent 10%,
-      rgba(255, 255, 255, 0.32) 26%,
-      rgba(82, 240, 255, 0.34) 40%,
-      rgba(255, 96, 214, 0.34) 54%,
-      rgba(255, 232, 114, 0.36) 68%,
-      transparent 84%
+      transparent 8%,
+      rgba(255, 255, 255, 0.38) 22%,
+      rgba(96, 244, 255, 0.42) 36%,
+      rgba(255, 118, 224, 0.42) 50%,
+      rgba(255, 236, 128, 0.44) 64%,
+      rgba(142, 255, 210, 0.34) 76%,
+      transparent 90%
     );
-  background-size: 280% 280%;
+  background-size: 100% 100%, 300% 300%;
   mix-blend-mode: screen;
-  animation: cyberHoloShift 2.4s linear infinite;
+  animation: cyberHoloShift 2.3s linear infinite;
+}
+
+.cyber-chain-tag.ur-vip {
+  background: linear-gradient(120deg, #1b1428, #4d2c19, #1d354d, #1b1428);
+  background-size: 240% 100%;
+  color: #ffe89e;
+  border: 1px solid #f2c96b;
+  box-shadow: 0 0 10px rgba(242, 201, 107, 0.55);
+  animation: cyberHoloShift 3s linear infinite;
+}
+
+/* ===== 8. 图鉴特效筛选条、全收集里程碑与奖杯奖励标签 ===== */
+.binder-foil-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 4px;
+}
+
+.binder-foil-btn {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--arc-line, #d8cdb4);
+  background: var(--arc-paper, #f5eee1);
+  color: var(--arc-ink-2, #5c5460);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.binder-foil-btn[aria-pressed="true"] {
+  border-color: var(--arc-gold, #96672c);
+  background: #f4e2be;
+  color: var(--arc-ink, #221b25);
+}
+
+.binder-milestone-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 8px 0 6px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #fbf4e2, #f5ead2);
+  border: 1px solid var(--arc-gold-soft, #dcbd84);
+  font-size: 12px;
+  color: var(--arc-ink, #221b25);
+}
+
+.binder-milestone-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.binder-milestone-info small {
+  color: var(--arc-ink-2, #5c5460);
+  font-size: 11px;
+}
+
+.t-reward {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  background: var(--arc-paper-2, #efe6d2);
+  border: 1px solid var(--arc-line, #d8cdb4);
+  color: var(--arc-ink-2, #5c5460);
+}
+
+.t-reward.g1 { background: #e8f1fc; border-color: #9ec0f5; color: #1d4fc0; }
+.t-reward.g2 { background: #f2ebfc; border-color: #c7a9f5; color: #5a2ac0; }
+.t-reward.g4 { background: linear-gradient(120deg, #fff1d6, #f8e3ff, #ddf4ff); border-color: #d6a43e; color: #6e3b14; }
+
+.milestone-forge-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 7px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+@media (max-width: 560px) {
+  .furnace-altar { height: 340px; }
+  .furnace-center { width: 152px; height: 152px; }
+  .furnace-center img.furnace-body { width: 140px; height: 140px; }
+  .furnace-flame-wrap { width: 196px; height: 196px; }
+  .furnace-slot { width: 92px; min-height: 50px; font-size: 11px; }
+  .furnace-slot.pos-1 { right: 8px; top: 108px; }
+  .furnace-slot.pos-4 { left: 8px; top: 108px; }
+  .furnace-slot.pos-2 { right: 20px; bottom: 20px; }
+  .furnace-slot.pos-3 { left: 20px; bottom: 20px; }
 }
 
 @keyframes shatterDrift {
