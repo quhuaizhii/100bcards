@@ -2123,7 +2123,7 @@ dialog.cyber-wide-dialog {
 }
 
 .cyber-pet-stage.moving {
-  transition: left 1.45s cubic-bezier(0.35, 0.05, 0.25, 1), top 1.45s cubic-bezier(0.35, 0.05, 0.25, 1);
+  transition: left 0.82s cubic-bezier(0.32, 0.04, 0.22, 1), top 0.82s cubic-bezier(0.32, 0.04, 0.22, 1);
 }
 
 .cyber-pet-stage.escaping {
@@ -2251,19 +2251,124 @@ dialog.cyber-wide-dialog {
 }
 
 .pet-vandal-kicked {
-  transform: rotate(var(--kick-deg, 15deg)) translate(var(--kick-x, 7px), var(--kick-y, -5px)) !important;
-  outline: 2px dashed rgba(196, 56, 48, 0.75) !important;
+  transform: rotate(var(--kick-deg, 18deg)) translate(var(--kick-x, 10px), var(--kick-y, -6px)) !important;
+  outline: 2px dashed rgba(196, 56, 48, 0.82) !important;
   outline-offset: 2px;
-  transition: transform 0.25s cubic-bezier(0.2, 1.5, 0.35, 1) !important;
+  transition: transform 0.22s cubic-bezier(0.2, 1.5, 0.35, 1) !important;
+}
+
+.pet-vandal-stretched {
+  transform: scaleX(var(--stretch-x, 1.38)) scaleY(var(--stretch-y, 0.62)) skewX(var(--stretch-skew, -15deg)) !important;
+  outline: 2px dotted rgba(154, 72, 214, 0.78) !important;
+  transition: transform 0.28s cubic-bezier(0.2, 1.45, 0.35, 1) !important;
+}
+
+.pet-vandal-scribbled {
+  color: #b8243c !important;
+  text-decoration: wavy underline #d9822b !important;
+  letter-spacing: 0.06em !important;
 }
 
 .pet-vandal-stamp {
   position: fixed;
   z-index: 9400;
-  font-size: 20px;
+  font-size: 22px;
   pointer-events: none;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.35));
   animation: petSquish 0.35s ease-out;
+}
+
+/* 泼墨飞溅 */
+.pet-vandal-ink {
+  position: fixed;
+  z-index: 9380;
+  width: 148px;
+  height: 148px;
+  pointer-events: none;
+  opacity: 0.84;
+  filter: drop-shadow(0 6px 12px rgba(20, 14, 28, 0.35));
+  animation: inkSplashPop 0.32s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+/* 哈基米专属：霓虹猫爪三连抓痕 */
+.pet-vandal-claw {
+  position: fixed;
+  z-index: 9390;
+  width: 210px;
+  height: 210px;
+  pointer-events: none;
+  animation: inkSplashPop 0.26s ease-out;
+}
+
+/* 做题龙专属：糊屏高数试卷贴纸 */
+.pet-vandal-math {
+  position: fixed;
+  z-index: 9395;
+  padding: 9px 13px;
+  border-radius: 10px;
+  background: rgba(255, 250, 236, 0.96);
+  border: 1.5px solid #8a56c4;
+  color: #3a1f5e;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: 0 8px 20px -10px rgba(72, 34, 118, 0.55);
+  pointer-events: none;
+  animation: inkSplashPop 0.3s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+/* 大肥鱼专属：深海涨水波浪 + 米饭雨 */
+.pet-vandal-flood {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 148px;
+  z-index: 9360;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(64, 168, 255, 0.12) 0%, rgba(36, 132, 232, 0.34) 48%, rgba(22, 88, 176, 0.52) 100%);
+  border-top: 3px dashed rgba(148, 224, 255, 0.85);
+  animation: floodWave 2.4s ease-in-out infinite alternate;
+}
+
+.pet-vandal-rice {
+  position: fixed;
+  z-index: 9395;
+  font-size: 24px;
+  pointer-events: none;
+  animation: riceDrop 1.4s ease-in forwards;
+}
+
+/* 贴脸大字嘲讽弹幕 */
+.pet-taunt-float {
+  position: fixed;
+  z-index: 9420;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: linear-gradient(120deg, #2a1938, #8c2f26);
+  border: 1.5px solid #ffe27a;
+  color: #fff6d6;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 10px 24px -10px rgba(34, 16, 48, 0.65);
+  animation: petHeartRise 2.2s ease-out forwards;
+}
+
+@keyframes inkSplashPop {
+  from { transform: scale(0.35) rotate(-12deg); opacity: 0; }
+  to { transform: scale(1) rotate(var(--splat-rot, 0deg)); opacity: 0.92; }
+}
+
+@keyframes floodWave {
+  from { transform: translateY(8px); }
+  to { transform: translateY(-6px); }
+}
+
+@keyframes riceDrop {
+  from { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+  to { transform: translateY(220px) rotate(220deg); opacity: 0; }
 }
 
 @keyframes petPunchKick {

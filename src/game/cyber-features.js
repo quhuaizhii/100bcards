@@ -2219,41 +2219,142 @@ export function initCyberFeatures(api) {
   let activePet = null;
   let petHourKey = '';
   let petSchedule = [];
-  let vandalizedItems = []; // { el, cls }
-  let vandalStamps = [];
+  let vandalizedItems = []; // { el }
+  let vandalizedTexts = []; // { el, origText }
+  let vandalOverlays = [];  // fixed DOM overlays (stamps, ink, claws, math papers, flood)
 
   function repairAllVandalized(silent = false) {
-    const hadDamage = vandalizedItems.length > 0 || vandalStamps.length > 0;
+    const hadDamage = vandalizedItems.length > 0 || vandalizedTexts.length > 0 || vandalOverlays.length > 0;
     for (const item of vandalizedItems) {
-      item.el.classList.remove('pet-vandal-eaten', 'pet-vandal-kicked');
+      item.el.classList.remove('pet-vandal-eaten', 'pet-vandal-kicked', 'pet-vandal-stretched');
       item.el.style.removeProperty('--kick-deg');
       item.el.style.removeProperty('--kick-x');
       item.el.style.removeProperty('--kick-y');
+      item.el.style.removeProperty('--stretch-x');
+      item.el.style.removeProperty('--stretch-y');
+      item.el.style.removeProperty('--stretch-skew');
     }
     vandalizedItems = [];
-    for (const st of vandalStamps) st.remove();
-    vandalStamps = [];
+    for (const t of vandalizedTexts) {
+      t.el.classList.remove('pet-vandal-scribbled');
+      t.el.textContent = t.origText;
+    }
+    vandalizedTexts = [];
+    for (const ov of vandalOverlays) ov.remove();
+    vandalOverlays = [];
     if (hadDamage && !silent) {
-      showToast('✨ 三小只溜走啦，被啃掉/踹歪的界面已自动修复！');
+      showToast('✨ 坏蛋溜走啦，所有被泼墨/啃掉/扯歪/乱涂的界面已 100% 复原！');
     }
   }
 
-  function pickVandalTarget() {
-    const selectors = [
-      '#homeButton', '#binderButton', '#trophyButton', '#marketButton',
-      '#furnaceButton', '#arenaButton', '#bagButton', '#cyberSwitchButton',
-      '#cyberTicker', '.intro h1', '#pileCount',
-    ];
+  function pickVandalTarget(packOnly = false) {
+    const selectors = packOnly
+      ? ['#trayApex [data-pack]', '#tray [data-pack]', '#packWrap', '#pileCount']
+      : [
+          '#homeButton', '#binderButton', '#trophyButton', '#marketButton',
+          '#furnaceButton', '#arenaButton', '#bagButton', '#cyberSwitchButton',
+          '#cyberTicker', '.intro h1', '#pileCount', '#trayApexShell', '#trayBaseShell',
+        ];
+    const candidates = [];
+    for (const s of selectors) {
+      document.querySelectorAll(s).forEach((el) => {
+        if (!el || el.hidden || el.classList.contains('pet-vandal-eaten')) return;
+        const r = el.getBoundingClientRect();
+        if (r.width > 12 && r.height > 12 && r.top >= 0 && r.bottom <= window.innerHeight) {
+          candidates.push(el);
+        }
+      });
+    }
+    if (!candidates.length) return null;
+    return candidates[Math.floor(Math.random() * candidates.length)];
+  }
+
+  function pickTextTarget() {
+    const selectors = ['.intro h1', '.intro p', '#homeCount', '.cyber-ticker-tag', '#baseBatchButton'];
     const candidates = selectors
       .map((s) => document.querySelector(s))
       .filter((el) => {
-        if (!el || el.hidden) return false;
-        if (el.classList.contains('pet-vandal-eaten')) return false;
+        if (!el || el.hidden || el.classList.contains('pet-vandal-scribbled')) return false;
         const r = el.getBoundingClientRect();
-        return r.width > 12 && r.height > 12 && r.top >= 0 && r.bottom <= window.innerHeight;
+        return r.width > 10 && r.height > 10 && el.textContent.trim().length > 0;
       });
     if (!candidates.length) return null;
     return candidates[Math.floor(Math.random() * candidates.length)];
+  }
+
+  function spawnInkSplat(x, y, color = '#1f1826') {
+    const div = document.createElement('div');
+    div.className = 'pet-vandal-ink';
+    div.style.left = `${Math.max(10, Math.min(window.innerWidth - 160, x - 74))}px`;
+    div.style.top = `${Math.max(40, Math.min(window.innerHeight - 170, y - 74))}px`;
+    div.style.setProperty('--splat-rot', `${Math.round((Math.random() - 0.5) * 60)}deg`);
+    div.innerHTML = `<svg viewBox="0 0 120 120" width="148" height="148"><g fill="${color}">
+      <path d="M58 24 C74 14,96 28,90 48 C108 56,104 82,84 82 C88 100,62 108,52 92 C34 102,16 86,28 70 C10 60,18 32,40 36 C40 20,52 16,58 24 Z"/>
+      <circle cx="16" cy="24" r="7"/><circle cx="104" cy="26" r="5.5"/><circle cx="108" cy="96" r="8"/><circle cx="20" cy="102" r="5"/>
+      <circle cx="62" cy="112" r="4"/><circle cx="96" cy="14" r="3.5"/>
+    </g></svg>`;
+    document.body.appendChild(div);
+    vandalOverlays.push(div);
+  }
+
+  function runSignatureDestruction(pet, avatarWrap, bubble) {
+    api.sfx('tick');
+    if (pet.id === 'hakimi') {
+      // 哈基米专属：霓虹猫爪三连抓痕
+      const claw = document.createElement('div');
+      claw.className = 'pet-vandal-claw';
+      claw.style.left = `${Math.round(window.innerWidth * (0.28 + Math.random() * 0.35))}px`;
+      claw.style.top = `${Math.round(window.innerHeight * (0.22 + Math.random() * 0.35))}px`;
+      claw.style.setProperty('--splat-rot', `${Math.round((Math.random() - 0.5) * 35)}deg`);
+      claw.innerHTML = `<svg viewBox="0 0 180 180" width="210" height="210" fill="none">
+        <path d="M25 32 Q85 75 150 135" stroke="#ff4fd8" stroke-width="8" stroke-linecap="round" opacity="0.88"/>
+        <path d="M48 20 Q105 68 164 118" stroke="#42e8ff" stroke-width="7" stroke-linecap="round" opacity="0.9"/>
+        <path d="M16 58 Q74 102 132 158" stroke="#ffe266" stroke-width="6" stroke-linecap="round" opacity="0.85"/>
+      </svg>`;
+      document.body.appendChild(claw);
+      vandalOverlays.push(claw);
+      spawnPetFx(avatarWrap, '🐾⚡');
+      bubble.textContent = '🐾 哈基米绝招「霓虹三连猫爪抓痕」！刷刷刷，这屏幕归本喵做记号啦！';
+    } else if (pet.id === 'dragon') {
+      // 做题🐲专属：漫天高数题卷贴纸糊屏
+      const formulas = [
+        '📐 必考题：∫₀^∞ e^(-x²) dx = √π/2',
+        '📝 龙氏定理：lim(欧气→∞) 碎闪 = 100%',
+        '📐 证明：本龙今天不画图也能拿满分！',
+        '📝 随堂测验：5张UR出碎闪包的方差=？',
+      ];
+      for (let i = 0; i < 2; i++) {
+        const paper = document.createElement('div');
+        paper.className = 'pet-vandal-math';
+        paper.textContent = formulas[Math.floor(Math.random() * formulas.length)];
+        paper.style.left = `${Math.round(40 + Math.random() * Math.max(120, window.innerWidth - 320))}px`;
+        paper.style.top = `${Math.round(70 + Math.random() * Math.max(120, window.innerHeight - 240))}px`;
+        paper.style.setProperty('--splat-rot', `${Math.round((Math.random() - 0.5) * 20)}deg`);
+        document.body.appendChild(paper);
+        vandalOverlays.push(paper);
+      }
+      spawnPetFx(avatarWrap, '📐📝');
+      bubble.textContent = '📐 做题🐲大招「漫天高数试卷糊屏」！快做题，做完才许继续撕卡包！';
+    } else {
+      // 大肥鱼专属：深海涨水波浪 + 满屏米饭雨
+      if (!document.querySelector('.pet-vandal-flood')) {
+        const flood = document.createElement('div');
+        flood.className = 'pet-vandal-flood';
+        document.body.appendChild(flood);
+        vandalOverlays.push(flood);
+      }
+      for (let i = 0; i < 6; i++) {
+        const rice = document.createElement('span');
+        rice.className = 'pet-vandal-rice';
+        rice.textContent = i % 2 === 0 ? '🍚' : '🫧';
+        rice.style.left = `${Math.round(40 + Math.random() * (window.innerWidth - 80))}px`;
+        rice.style.top = `${Math.round(40 + Math.random() * 140)}px`;
+        document.body.appendChild(rice);
+        setTimeout(() => rice.remove(), 1450);
+      }
+      spawnPetFx(avatarWrap, '🌊🍚');
+      bubble.textContent = '🌊 大肥鱼绝招「深海大水漫灌 + 米饭雨」！整个档案馆都泡进海里干饭咯 🐳';
+    }
   }
 
   function ensurePetSchedule(now = Date.now()) {
@@ -2483,7 +2584,18 @@ export function initCyberFeatures(api) {
       }
     }, 1550);
 
-    // 2. 自主捣蛋状态机（每 4.4 秒随机演戏：破坏界面吃图标/拳打脚踢、满屏乱窜、东张西望、惊奇吐槽、胡言乱语）
+    // 2. 高频暴走捣蛋状态机（每 2.2 秒自动换动作，破坏权重 80%+：泼墨/吃卡包/拉伸界面/文字乱涂/吃图标/拳打脚踢/贴脸嘲讽/专属大破坏）
+    const SCRIBBLE_TEXTS = {
+      hakimi: ['1000亿分之喵 🐱', '本喵顺手改的字', '快摸猫头！', '喵喵喵档案馆', '此地已被猫爪占领'],
+      dragon: ['高数1000亿道题 🐲', '求极限=必出UR', '本龙正在算概率…', '不许催稿！', '微积分档案馆'],
+      whale: ['1000亿碗白米饭 🍚', '干饭第一抽卡第二', '大肥鱼来过啦🐳', '深海干饭基地', '再来一碗！'],
+    };
+    const TAUNT_LINES = {
+      hakimi: ['😏 略略略！抓不到本喵吧～', '😏 就这点手速还想摸猫耳？', '😏 非气浓度超标啦，快求本喵加持！'],
+      dragon: ['😏 哼！这题都不会算还想炼碎闪？', '😏 抓不到小白龙！扑棱扑棱飞走啦～', '😏 刚才炸炉的样子本龙全记在小本本上啦！'],
+      whale: ['😏 嘿嘿！卡包被大肥鱼啃掉一口咯～', '😏 吃饱才有力气嘲讽馆长，略略略 🐳', '😏 快来抓我呀，我尾巴滑得像泥鳅！'],
+    };
+
     function runAutonomousBehavior() {
       if (activePet !== state || state.dragging || state.claimed) return;
       const save = api.getSave();
@@ -2495,16 +2607,89 @@ export function initCyberFeatures(api) {
       };
       const actions = pet.isHidden
         ? ['run', 'discover', 'chatter', 'chatter']
-        : ['vandal_eat', 'vandal_kick', 'run', 'look', 'discover', 'chatter'];
+        : ['ink', 'eat_pack', 'stretch', 'scribble', 'vandal_eat', 'vandal_kick', 'taunt', 'signature', 'run', 'discover'];
       const act = actions[Math.floor(Math.random() * actions.length)];
 
-      if ((act === 'vandal_eat' || act === 'vandal_kick') && !pet.isHidden) {
-        const target = pickVandalTarget();
+      // 1) 泼墨破坏
+      if (act === 'ink' && !pet.isHidden) {
+        const inkColor = pet.id === 'hakimi' ? '#4a1e72' : pet.id === 'dragon' ? '#1c1824' : '#125699';
+        const curLeft = parseFloat(el.style.left) || targetX;
+        const sx = Math.round(80 + Math.random() * Math.max(120, window.innerWidth - 200));
+        const sy = Math.round(90 + Math.random() * Math.max(120, window.innerHeight - 240));
+        el.style.setProperty('--pet-dir', sx >= curLeft ? '1' : '-1');
+        setPetActionClass(el, 'pet-running');
+        el.classList.add('moving');
+        el.style.left = `${Math.max(16, Math.min(window.innerWidth - 240, sx - 100))}px`;
+        el.style.top = `${Math.max(60, Math.min(window.innerHeight - 260, sy - 80))}px`;
+        setTimeout(() => {
+          if (activePet !== state || state.dragging || state.claimed) return;
+          setPetActionClass(el, 'pet-vandalizing');
+          api.sfx('tick');
+          spawnInkSplat(sx, sy, inkColor);
+          spawnPetFx(avatarWrap, '🖤');
+          bubble.textContent = '🖤 啪叽！给你泼一大坨墨汁，免费升级抽象派艺术馆！';
+        }, 780);
+        return;
+      }
+
+      // 2) 文字乱写乱画
+      if (act === 'scribble' && !pet.isHidden) {
+        const tEl = pickTextTarget();
+        if (tEl) {
+          const r = tEl.getBoundingClientRect();
+          const curLeft = parseFloat(el.style.left) || targetX;
+          el.style.setProperty('--pet-dir', r.left >= curLeft ? '1' : '-1');
+          setPetActionClass(el, 'pet-running');
+          el.classList.add('moving');
+          el.style.left = `${Math.max(12, Math.min(window.innerWidth - 240, Math.round(r.left)))}px`;
+          el.style.top = `${Math.max(54, Math.min(window.innerHeight - 260, Math.round(r.top + 10)))}px`;
+          setTimeout(() => {
+            if (activePet !== state || state.dragging || state.claimed) return;
+            setPetActionClass(el, 'pet-vandalizing');
+            api.sfx('tick');
+            vandalizedTexts.push({ el: tEl, origText: tEl.textContent });
+            const pool = SCRIBBLE_TEXTS[pet.id] || SCRIBBLE_TEXTS.hakimi;
+            tEl.textContent = pool[Math.floor(Math.random() * pool.length)];
+            tEl.classList.add('pet-vandal-scribbled');
+            spawnPetFx(avatarWrap, '✏️');
+            bubble.textContent = '✏️ 嘻嘻！顺手把你的网页文字乱改了一通，别生气嘛～';
+          }, 780);
+          return;
+        }
+      }
+
+      // 3) 贴脸嘲讽
+      if (act === 'taunt' && !pet.isHidden) {
+        setPetActionClass(el, 'pet-mischief');
+        const list = TAUNT_LINES[pet.id] || TAUNT_LINES.hakimi;
+        const txt = list[Math.floor(Math.random() * list.length)];
+        bubble.textContent = txt;
+        const rect = el.getBoundingClientRect();
+        const taunt = document.createElement('div');
+        taunt.className = 'pet-taunt-float';
+        taunt.textContent = txt;
+        taunt.style.left = `${Math.max(20, Math.min(window.innerWidth - 260, Math.round(rect.left + 80)))}px`;
+        taunt.style.top = `${Math.max(50, Math.round(rect.top - 10))}px`;
+        document.body.appendChild(taunt);
+        setTimeout(() => taunt.remove(), 2250);
+        return;
+      }
+
+      // 4) 专属大破坏（哈基米猫爪痕 / 做题龙高数卷 / 大肥鱼涨水米饭雨）
+      if (act === 'signature' && !pet.isHidden) {
+        setPetActionClass(el, 'pet-vandalizing');
+        runSignatureDestruction(pet, avatarWrap, bubble);
+        return;
+      }
+
+      // 5) 吃卡包 / 吃图标 / 拳打脚踢 / 拉伸界面
+      if ((act === 'eat_pack' || act === 'stretch' || act === 'vandal_eat' || act === 'vandal_kick') && !pet.isHidden) {
+        const target = pickVandalTarget(act === 'eat_pack') || pickVandalTarget(false);
         if (target) {
           const r = target.getBoundingClientRect();
           const curLeft = parseFloat(el.style.left) || targetX;
           const destX = Math.max(12, Math.min(window.innerWidth - 236, Math.round(r.left + r.width / 2 - 112)));
-          const destY = Math.max(64, Math.min(window.innerHeight - 280, Math.round(r.top - 150)));
+          const destY = Math.max(64, Math.min(window.innerHeight - 280, Math.round(r.top - 140)));
           el.style.setProperty('--pet-dir', destX >= curLeft ? '1' : '-1');
           setPetActionClass(el, 'pet-running');
           el.classList.add('moving');
@@ -2516,16 +2701,26 @@ export function initCyberFeatures(api) {
             if (activePet !== state || state.dragging || state.claimed) return;
             setPetActionClass(el, 'pet-vandalizing');
             api.sfx('tick');
-            if (act === 'vandal_eat') {
+            if (act === 'eat_pack' || act === 'vandal_eat') {
               target.classList.add('pet-vandal-eaten');
               vandalizedItems.push({ el: target });
               spawnPetFx(avatarWrap, '😋');
-              bubble.textContent = pet.vandalEatLines[Math.floor(Math.random() * pet.vandalEatLines.length)];
+              bubble.textContent = act === 'eat_pack'
+                ? '😋 咔嚓咔嚓！本坏蛋一口把你的卡包啃掉啦（放心走后会吐出来）！'
+                : pet.vandalEatLines[Math.floor(Math.random() * pet.vandalEatLines.length)];
+            } else if (act === 'stretch') {
+              target.style.setProperty('--stretch-x', (1.28 + Math.random() * 0.25).toFixed(2));
+              target.style.setProperty('--stretch-y', (0.58 + Math.random() * 0.18).toFixed(2));
+              target.style.setProperty('--stretch-skew', `${(Math.random() < 0.5 ? -1 : 1) * (12 + Math.floor(Math.random() * 10))}deg`);
+              target.classList.add('pet-vandal-stretched');
+              vandalizedItems.push({ el: target });
+              spawnPetFx(avatarWrap, '🥨');
+              bubble.textContent = '🥨 嘿咻嘿咻！把你的界面扯成拉面条，拉长拉扁真解压！';
             } else {
-              const deg = (Math.random() < 0.5 ? -1 : 1) * (10 + Math.floor(Math.random() * 14));
+              const deg = (Math.random() < 0.5 ? -1 : 1) * (14 + Math.floor(Math.random() * 16));
               target.style.setProperty('--kick-deg', `${deg}deg`);
-              target.style.setProperty('--kick-x', `${Math.round((Math.random() - 0.5) * 16)}px`);
-              target.style.setProperty('--kick-y', `${Math.round((Math.random() - 0.5) * 10)}px`);
+              target.style.setProperty('--kick-x', `${Math.round((Math.random() - 0.5) * 22)}px`);
+              target.style.setProperty('--kick-y', `${Math.round((Math.random() - 0.5) * 14)}px`);
               target.classList.add('pet-vandal-kicked');
               vandalizedItems.push({ el: target });
               spawnPetFx(avatarWrap, '💥');
@@ -2535,10 +2730,10 @@ export function initCyberFeatures(api) {
               stamp.style.left = `${Math.round(r.left + r.width * 0.4)}px`;
               stamp.style.top = `${Math.round(r.top + r.height * 0.2)}px`;
               document.body.appendChild(stamp);
-              vandalStamps.push(stamp);
+              vandalOverlays.push(stamp);
               bubble.textContent = pet.vandalKickLines[Math.floor(Math.random() * pet.vandalKickLines.length)];
             }
-          }, 1450);
+          }, 820);
           return;
         }
       }
@@ -2559,11 +2754,7 @@ export function initCyberFeatures(api) {
         bubble.textContent = pet.chatter[Math.floor(Math.random() * pet.chatter.length)];
         setTimeout(() => {
           if (activePet === state && !state.dragging && !state.claimed) setPetActionClass(el, '');
-        }, 1500);
-      } else if (act === 'look') {
-        setPetActionClass(el, 'pet-looking');
-        spawnPetFx(avatarWrap, '👀');
-        bubble.textContent = pet.chatter[Math.floor(Math.random() * pet.chatter.length)];
+        }, 860);
       } else if (act === 'discover') {
         setPetActionClass(el, 'pet-discover');
         spawnPetFx(avatarWrap, pet.isHidden ? '🎉' : '❗✨');
@@ -2576,7 +2767,9 @@ export function initCyberFeatures(api) {
       }
     }
 
-    state.aiTimer = setInterval(runAutonomousBehavior, 4400);
+    // 进场后 1.1 秒立刻开始第一波捣蛋，之后每 2.2 秒高频折腾！
+    setTimeout(runAutonomousBehavior, 1100);
+    state.aiTimer = setInterval(runAutonomousBehavior, 2200);
 
     function bumpInteraction(mode) {
       if (activePet !== state || state.claimed) return;
