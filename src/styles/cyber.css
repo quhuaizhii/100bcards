@@ -1172,19 +1172,21 @@ dialog.cyber-wide-dialog {
 /* 横版像素对峙舞台 */
 .mm-stage {
   position: relative;
-  padding: 38px 10px 12px;
+  padding: 36px 8px 10px;
   border-radius: 14px;
   background: linear-gradient(180deg, #faf3e4 0%, #f1e6cf 72%, #e6d7b9 72%, #ecdfc4 100%);
   border: 1px solid var(--arc-line, #d8cdb4);
   display: grid;
-  grid-template-columns: 1fr 24px 1fr;
+  grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr);
   align-items: center;
-  gap: 6px;
-  min-height: 168px;
+  gap: 5px;
+  min-height: 162px;
   overflow: hidden;
 }
 
 .mm-squad {
+  min-width: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -1208,8 +1210,12 @@ dialog.cyber-wide-dialog {
 .mm-unit {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 6px;
+  gap: 5px;
+  padding: 4px 5px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow: hidden;
   border-radius: 9px;
   background: rgba(251, 247, 238, 0.92);
   border: 1px solid var(--arc-line, #d8cdb4);
@@ -1221,9 +1227,9 @@ dialog.cyber-wide-dialog {
 }
 
 .mm-avatar {
-  width: 44px;
-  height: 26px;
-  border-radius: 5px;
+  width: 36px;
+  height: 22px;
+  border-radius: 4px;
   border: 1px solid var(--arc-line, #d8cdb4);
   background: var(--arc-paper, #f5eee1);
   flex: 0 0 auto;
@@ -2967,17 +2973,67 @@ dialog.cyber-wide-dialog {
 }
 
 .lb-mult-banner {
-  margin: 4px 0 6px;
-  padding: 4px 10px;
+  margin: 2px 0 3px;
+  padding: 2px 8px;
   border-radius: 999px;
   background: linear-gradient(120deg, #1b1428, #4d267a, #165e8a, #1b1428);
   background-size: 240% 100%;
   border: 1px solid #ffe27a;
   color: #fff2b2;
-  font-size: 11px;
+  font-size: 10px;
+  line-height: 1.3;
   font-weight: 800;
   text-align: center;
   animation: cyberHoloShift 2.8s linear infinite;
+}
+
+.card-lb-affixes {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 3px;
+  margin: 0 0 3px;
+  overflow: hidden;
+}
+
+.card-lb-affixes .lb-mini-tag {
+  padding: 0 5px;
+  font-size: 9px;
+  line-height: 1.45;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 有界限突破横幅的大卡自动收紧垂直间距，保证底部两行天赋 100% 完整显示 */
+.record-content:has(.lb-mult-banner) .origin {
+  margin-top: 2px;
+  margin-bottom: 4px;
+  line-height: 1.25;
+}
+.record-content:has(.lb-mult-banner) .life {
+  margin-top: 2px;
+  margin-bottom: 4px;
+  padding: 4px 0;
+}
+.record-content:has(.lb-mult-banner) .wish {
+  margin: 3px 0;
+  padding: 2px 6px;
+}
+.record-content:has(.lb-mult-banner) .attributes {
+  margin: 0;
+}
+.record-content:has(.lb-mult-banner) .radar {
+  max-height: 122px;
+}
+
+.bag-item-actions.bag-dual-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.bag-item-actions.bag-dual-actions .arc-btn {
+  padding: 0 6px;
+  font-size: 12px;
 }
 
 @media (max-width: 560px) {

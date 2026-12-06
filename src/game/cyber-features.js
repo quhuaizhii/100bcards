@@ -87,11 +87,13 @@ export function defaultCyberState() {
     },
     bag: {
       boxes: 2, // 测试默认附赠 2 个神秘道具盒子，方便直接体验 CS:GO 开箱
-      limitStones: 1, // 测试默认附赠 1 颗界限突破石，方便直接体验 UR 碎闪突破
+      boxes: 30, // 测试补给 30 个神秘道具盒子，支持十连开箱
+      limitStones: 10, // 测试补给 10 颗界限突破石
       opened: 0,
       urDropAt: {},
       testBoxDone: true,
       testStoneDone: true,
+      testSupplyV2Done: true,
     },
     slot: {
       energy: 200, // 能量条（单位 %，累计无上限；测试默认给 200% 方便直接摇骰子）
@@ -100,7 +102,8 @@ export function defaultCyberState() {
       losses: 0,
       testEnergyDone: true,
     },
-    breakthroughs: {}, // { [cardKey]: { mult, formId, formName, formStyle, evolvedAt } }
+    breakthroughs: {},
+    showcaseDisabled: [],
     petHidden: {
       lastDay: '',
       dayKey: '',
@@ -187,6 +190,16 @@ export function normalizeCyberState(raw) {
       base.bag.limitStones += 1;
       base.bag.testStoneDone = true;
     }
+    base.bag.testSupplyV2Done = raw.bag.testSupplyV2Done === true;
+    if (!base.bag.testSupplyV2Done) {
+      base.bag.boxes += 30;
+      base.bag.limitStones += 10;
+      base.milestones.tokens = (base.milestones.tokens || 0) + 10;
+      base.bag.testSupplyV2Done = true;
+    }
+  }
+  if (Array.isArray(raw.showcaseDisabled)) {
+    base.showcaseDisabled = raw.showcaseDisabled.filter((s) => typeof s === 'string').slice(0, 200);
   }
   if (raw.slot && typeof raw.slot === 'object') {
     const en = Number(raw.slot.energy);
@@ -205,13 +218,13 @@ export function normalizeCyberState(raw) {
   }
   if (raw.breakthroughs && typeof raw.breakthroughs === 'object') {
     for (const [k, v] of Object.entries(raw.breakthroughs)) {
-      if (v && typeof v === 'object' && Number.isFinite(v.mult) && v.mult >= 1 && v.mult <= 5) {
+      if (v && typeof v === 'object' && Number.isFinite(v.mult) && v.mult >= 1 && v.mult <= 8) {
         base.breakthroughs[k] = {
+          ...v,
           mult: Number(v.mult),
-          formId: String(v.formId || 'astral'),
-          formName: String(v.formName || '星穹神格全息态'),
-          formStyle: String(v.formStyle || 'astral'),
-          evolvedAt: Number(v.evolvedAt) || Date.now(),
+          formName: String(v.displayName || v.formName || '界·觉醒'),
+          displayName: String(v.displayName || v.formName || '界·觉醒'),
+          affixIds: Array.isArray(v.affixIds) ? v.affixIds.filter((s) => typeof s === 'string').slice(0, 6) : [],
         };
       }
     }
@@ -1673,10 +1686,11 @@ export function initCyberFeatures(api) {
               </div>
               <small style="display:block;margin-top:6px;color:var(--arc-ink-2);font-size:12px;line-height:1.45;">来源：炼丹合卡 5% 掉落 / 每张 UR 碎闪卡每天产 1 个。<br>概率：1% 定向铸造碎闪资格 · 9% 全稀有度特效包 · 25% 随机2包 · 65% 随机1包。</small>
             </div>
-            <div class="bag-item-actions">
-              <button type="button" class="arc-btn seal" data-bag-open-box ${cyber.bag.boxes <= 0 || boxSpinning ? 'disabled' : ''}>${boxSpinning ? '滚轮抽奖中…' : '开启 1 个道具盒子'}</button>
-              ${daily.total > 0 ? `<button type="button" class="arc-btn primary" data-bag-claim-ur>收取日产 +${daily.total}</button>` : ''}
+            <div class="bag-item-actions bag-dual-actions">
+              <button type="button" class="arc-btn seal" data-bag-open-box="1" ${cyber.bag.boxes <= 0 || boxSpinning ? 'disabled' : ''}>${boxSpinning ? '抽奖中…' : '开 1 个'}</button>
+              <button type="button" class="arc-btn primary" data-bag-open-box="${Math.min(10, Math.max(2, cyber.bag.boxes))}" ${cyber.bag.boxes < 2 || boxSpinning ? 'disabled' : ''}>${cyber.bag.boxes >= 10 ? '十连开 ×10' : `全开 ×${Math.max(2, cyber.bag.boxes)}`}</button>
             </div>
+            ${daily.total > 0 ? `<div class="bag-item-actions" style="margin-top:6px;"><button type="button" class="arc-btn primary" data-bag-claim-ur>收取 UR 碎闪日产 +${daily.total}</button></div>` : ''}
           </div>
           <div class="bag-item-card">
             <div>
@@ -1722,48 +1736,69 @@ export function initCyberFeatures(api) {
     syncToolbarState();
   }
 
-  function openMysteryBoxWithRoulette() {
+  function openMysteryBoxWithRoulette(requestedCount = 1) {
     const cyber = ensureCyber();
     if (boxSpinning || !cyber.bag || cyber.bag.boxes <= 0) return;
+    const count = Math.max(1, Math.min(10, Math.min(cyber.bag.boxes, Math.floor(Number(requestedCount) || 1))));
     boxSpinning = true;
-    cyber.bag.boxes -= 1;
-    cyber.bag.opened += 1;
+    cyber.bag.boxes -= count;
+    cyber.bag.opened += count;
 
-    // 预先掷出中奖结果并持久化，防止中途关闭弹窗丢奖励
-    const winner = rollBoxPrize();
-    let extra = '';
-    if (winner.id === 'forge') {
-      cyber.milestones.tokens = (cyber.milestones.tokens || 0) + 1;
-      extra = '已入账 1 次定向铸造碎闪资格，可在背包或图鉴中随时使用！';
-    } else if (winner.id === 'fxAll') {
-      api.grantSpecificPack('fxAll:1', 1);
-      extra = '全稀有度特效包已放入主页卡包托盘！';
-    } else if (winner.id === 'rand2') {
-      const r = api.grantRandomPacks(2);
-      extra = `获得：${r.names.join('、')}`;
-    } else {
-      const r = api.grantRandomPacks(1);
-      extra = `获得：${r.names.join('、')}`;
+    // 批量结算并记录最高稀有度奖项作为 CS:GO 滚轮终点展示
+    const priority = { forge: 4, fxAll: 3, rand2: 2, rand1: 1 };
+    let bestWinner = BOX_PRIZES[BOX_PRIZES.length - 1];
+    let forgeGot = 0;
+    let fxAllGot = 0;
+    let randPackTotal = 0;
+    const sampleNames = [];
+
+    for (let i = 0; i < count; i++) {
+      const w = rollBoxPrize();
+      if ((priority[w.id] || 0) > (priority[bestWinner.id] || 0)) bestWinner = w;
+      if (w.id === 'forge') {
+        forgeGot += 1;
+        cyber.milestones.tokens = (cyber.milestones.tokens || 0) + 1;
+      } else if (w.id === 'fxAll') {
+        fxAllGot += 1;
+        api.grantSpecificPack('fxAll:1', 1);
+      } else if (w.id === 'rand2') {
+        randPackTotal += 2;
+        const r = api.grantRandomPacks(2);
+        sampleNames.push(...r.names);
+      } else {
+        randPackTotal += 1;
+        const r = api.grantRandomPacks(1);
+        sampleNames.push(...r.names);
+      }
     }
+
+    const parts = [];
+    if (forgeGot > 0) parts.push(`💎 定向铸造碎闪资格 ×${forgeGot}`);
+    if (fxAllGot > 0) parts.push(`✨ 全稀有度特效包 ×${fxAllGot}`);
+    if (randPackTotal > 0) parts.push(`📦 随机卡包 ×${randPackTotal}${count === 1 && sampleNames.length ? `（${sampleNames.join('、')}）` : ''}`);
+    const extra = count > 1 ? `共开启 ${count} 个盒子汇总：${parts.join(' · ')}` : parts.join(' · ');
+    const displayWinner = count > 1
+      ? { ...bestWinner, label: `${count} 连开箱完成（最高出货：${bestWinner.label}）` }
+      : bestWinner;
+
     api.storeSave();
     syncToolbarState();
 
     const strip = document.getElementById('csgoStrip');
     const viewport = document.getElementById('csgoViewport');
-    const openBtn = dialogBody.querySelector('[data-bag-open-box]');
-    if (openBtn) { openBtn.disabled = true; openBtn.textContent = '滚轮抽奖中…'; }
+    dialogBody.querySelectorAll('[data-bag-open-box]').forEach((b) => { b.disabled = true; });
 
     if (!strip || !viewport) {
       boxSpinning = false;
-      lastBoxPrize = { ...winner, extra };
+      lastBoxPrize = { ...displayWinner, extra };
       renderBagPanel();
       return;
     }
 
-    // 构造 38 格 CS:GO 开箱条，第 30 格为真实中奖格
+    // 构造 38 格 CS:GO 开箱条，第 30 格为本次最高奖项
     const winIdx = 30;
     const cells = Array.from({ length: 38 }, (_, idx) => {
-      const p = idx === winIdx ? winner : rollBoxPrize();
+      const p = idx === winIdx ? bestWinner : rollBoxPrize();
       return `<div class="csgo-cell ${p.cls}"><span>${p.icon}</span><div>${p.label}</div></div>`;
     });
     strip.style.transition = 'none';
@@ -1771,30 +1806,29 @@ export function initCyberFeatures(api) {
     strip.innerHTML = cells.join('');
 
     const firstCellW = strip.firstElementChild?.getBoundingClientRect().width || 116;
-    const cellStride = firstCellW + 8; // 动态兼容桌面 116px 与手机 94px
+    const cellStride = firstCellW + 8;
     const vpWidth = viewport.clientWidth || 340;
     const jitter = Math.round((Math.random() - 0.5) * (firstCellW * 0.48));
     const targetX = winIdx * cellStride + firstCellW / 2 - vpWidth / 2 + jitter;
 
     void strip.offsetWidth;
-    strip.style.transition = 'transform 4.1s cubic-bezier(0.08, 0.85, 0.14, 1)';
+    strip.style.transition = 'transform 3.6s cubic-bezier(0.08, 0.85, 0.14, 1)';
     strip.style.transform = `translateX(-${Math.max(0, targetX)}px)`;
 
-    // 模拟滚轮越过指针的滴答音效
-    const tickDelays = [120, 260, 420, 610, 840, 1120, 1460, 1880, 2380, 2960, 3580];
+    const tickDelays = [110, 240, 390, 560, 780, 1040, 1360, 1740, 2200, 2720, 3260];
     tickDelays.forEach((ms) => setTimeout(() => { if (activeModal === 'bag' && dialog.open) api.sfx('tick'); }, ms));
 
     setTimeout(() => {
       boxSpinning = false;
-      lastBoxPrize = { ...winner, extra };
-      api.playPackRewardFx(winner.id === 'forge' ? 4 : winner.id === 'fxAll' ? 3 : 2, viewport);
-      if (winner.id === 'forge') {
-        showToast('💎 金光出货！道具盒子开出「定向铸造碎闪资格 ×1」！', 'foil');
+      lastBoxPrize = { ...displayWinner, extra };
+      api.playPackRewardFx(bestWinner.id === 'forge' ? 4 : bestWinner.id === 'fxAll' ? 3 : 2, viewport);
+      if (forgeGot > 0) {
+        showToast(`💎 金光出货！${count} 连开箱爆出「定向铸造碎闪资格 ×${forgeGot}」！`, 'foil');
       } else {
-        showToast(`🎁 道具盒子开启：${winner.label}`);
+        showToast(`🎁 ${count > 1 ? `${count} 连开箱` : '道具盒子开启'}：${parts.join(' · ')}`);
       }
       if (activeModal === 'bag' && dialog.open) renderBagPanel();
-    }, 4250);
+    }, 3750);
   }
 
   // ===== 7. UR 碎闪殿堂展柜（含全部生效词条面板 + 启停开关 + 界限突破直达） =====
@@ -2067,8 +2101,9 @@ export function initCyberFeatures(api) {
       openLimitBreakModal(null);
       return;
     }
-    if (event.target.closest('[data-bag-open-box]')) {
-      openMysteryBoxWithRoulette();
+    const openBoxBtn = event.target.closest('[data-bag-open-box]');
+    if (openBoxBtn) {
+      openMysteryBoxWithRoulette(Number(openBoxBtn.dataset.bagOpenBox) || 1);
       return;
     }
     if (event.target.closest('[data-bag-claim-ur]')) {
