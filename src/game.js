@@ -2235,6 +2235,7 @@ function pxPaint(canvas,scene,t){
   const ctx=canvas.getContext('2d');
   canvas._pxImage??=ctx.createImageData(PX_W,PX_H);
   canvas._pxImage.data.set(pxFrameData);ctx.putImageData(canvas._pxImage,0,0);
+  if(canvas._cyberPerson&&typeof cyberController!=='undefined')cyberController?.paintBreakthroughPortrait?.(canvas,canvas._cyberPerson,t);
 }
 const portraitCache=new Map(),pxLive=new Map();
 let pxTimer=0;
@@ -2248,6 +2249,7 @@ function pxTick(){
   if(!pxLive.size){clearInterval(pxTimer);pxTimer=0;}
 }
 function portrait(canvas,p){
+  canvas._cyberPerson=p;
   const key=`${p.id}:${p.age}`;let scene=portraitCache.get(key);
   if(!scene){scene=pxBuild(p);cachePut(portraitCache,key,scene,mobileRender?48:120);}
   pxPaint(canvas,scene,performance.now()/1000);
@@ -3829,7 +3831,22 @@ const saveStorage=createSaveStorage(STORE,normalizeSave,freshSave);
 let save=saveStorage.load();
 storageIssue=saveStorage.blocked?'read':false;
 const isNamesakeCard=key=>owns(save.nameOverrides,key);
-const loadCollectedPerson=key=>{const person=applyWish(loadPerson(key),save.cardWishes[key]),name=save.nameOverrides?.[key];return name&&!person.historical?{...person,name}:person;};
+const loadCollectedPerson=key=>{
+  let person=applyWish(loadPerson(key),save.cardWishes[key]);
+  const name=save.nameOverrides?.[key];
+  if(name&&!person.historical)person={...person,name};
+  const lb=save.cyber?.breakthroughs?.[key];
+  if(lb&&Number(lb.mult)>0){
+    const mult=Number(lb.mult);
+    person={
+      ...person,
+      score:Math.max(1,Math.round(person.score*mult)),
+      attributes:person.attributes?person.attributes.map(a=>({...a,score:Math.max(1,Math.round(a.score*mult))})):person.attributes,
+      _breakthrough:lb,
+    };
+  }
+  return person;
+};
 function storeSave(){
   try{saveStorage.write(save);storageIssue=false;}
   catch{storageIssue=saveStorage.blocked?'read':'write';}
@@ -4570,12 +4587,13 @@ function renderPerson(p,source,animate=false,cue=null){
   const pKey=personKey(p);
   const cyberFoil=save.cyber?.foils?.[pKey]||null;
   const cyberBlock=(cyberFoil==='shatter'&&p.tier===4)?(save.cyber?.chain?.find(b=>b.cardKey===pKey)||null):null;
+  const cyberLb=save.cyber?.breakthroughs?.[pKey]||null;
   if(animate&&p.tier>=3&&typeof cyberController!=='undefined')cyberController?.announceLuckyPull?.(p,'抽中');
   cardStage.className='card-stage '+grade+(reveal?'':' lit')+(quick?' batch-rarity':'');
   card.className=`card rarity-frame ${grade}${foilClassName(cyberFoil,p.tier)}${reveal?' hold':''}${quick?' batch-flip':''}`;
   renderCardStack(source==='home'&&revealTotal>1?revealTotal:0,reveal);
   domI18n.html(card,`<div class="card-body">${[1,2,3].map(z=>`<i class="edge" style="--z:-${z}px"></i>`).join('')}${reveal&&p.tier?'<div class="card-back" aria-hidden="true"></div>':''}<div class="card-inner">${reveal&&p.tier===4?'<div class="foil-skin" aria-hidden="true"><i></i></div>':''}${p.tier===3?`<div class="twinkles" aria-hidden="true">${'<i></i>'.repeat(11)}</div>`:''}${p.tier===4?`<div class="ur-motes" aria-hidden="true">${UR_MOTES}</div>`:''}<div class="portrait"><canvas width="672" height="352" aria-hidden="true"></canvas><div class="portrait-meta">${serialFlipMarkup(p,cyberFoil,cyberBlock)}${foilBadgeMarkup(cyberFoil)}</div></div>
-    <div class="record"><div class="record-content"><div class="name-row"><span class="rarity name-grade ${grade}">${grade}</span><h2 id="personName" tabindex="-1">${safe(nameOf(p))}</h2><span class="card-score" aria-label="${p.score} 分">${p.score}</span></div><p class="origin"><span>${birthLabel(p)}出生</span> · ${origin}<br>${calendar(p.year)} · ${p.female?'女':'男'}${role}</p>
+    <div class="record"><div class="record-content"><div class="name-row"><span class="rarity name-grade ${grade}">${grade}</span><h2 id="personName" tabindex="-1">${safe(nameOf(p))}</h2><span class="card-score" aria-label="${p.score} 分">${p.score}</span></div>${cyberLb?`<div class="lb-mult-banner">🌌 界限突破 <b>×${Number(cyberLb.mult).toFixed(1)}</b> · ${safe(cyberLb.formName)}</div>`:''}<p class="origin"><span>${birthLabel(p)}出生</span> · ${origin}<br>${calendar(p.year)} · ${p.female?'女':'男'}${role}</p>
     <dl class="life"><div><dt>抽到时</dt><dd>${formatAge(p.age)}</dd></div><div><dt>还能活</dt><dd>${lifeKnown?ageApprox+formatRemaining(p.remaining):'—'}</dd></div><div class="life-span ${lifeTier?'rare-life '+lifeRarity:''}"><dt><button type="button" class="life-rank-trigger" data-life-rank aria-label="一生寿命，查看寿命排名">一生寿命${badge(lifeTier)}</button></dt><dd>${lifeKnown?ageApprox+formatAge(p.life):'未详'}</dd></div></dl>
     ${lifeKnown?`<div class="life-line ${lifeTier?lifeRarity:''}" role="progressbar" aria-label="已度过的寿命" aria-valuenow="${Math.round(100*p.age/p.life)}"><i style="width:${(100*p.age/p.life).toFixed(2)}%"></i></div>`: ''}
     ${p.wish?`<p class="wish"><b>此时的愿望</b>「${safe(p.wish)}」</p>`:''}
@@ -4819,6 +4837,7 @@ function collectCard(who,queue,sim=false){
     }else if(pk){
       cyberController?.rollNaturalShatter?.(who,key);
     }
+    cyberController?.addSlotEnergy?.(1);
     cyberController?.syncCollectionMilestones?.();
   }
   save.wishHistory=rememberWish(save.wishHistory,who.wishId);

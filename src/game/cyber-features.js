@@ -80,10 +80,20 @@ export function defaultCyberState() {
     },
     bag: {
       boxes: 2, // 测试默认附赠 2 个神秘道具盒子，方便直接体验 CS:GO 开箱
+      limitStones: 1, // 测试默认附赠 1 颗界限突破石，方便直接体验 UR 碎闪突破
       opened: 0,
       urDropAt: {},
       testBoxDone: true,
+      testStoneDone: true,
     },
+    slot: {
+      energy: 200, // 能量条（单位 %，累计无上限；测试默认给 200% 方便直接摇骰子）
+      feverUntil: 0,
+      wins: 0,
+      losses: 0,
+      testEnergyDone: true,
+    },
+    breakthroughs: {}, // { [cardKey]: { mult, formId, formName, formStyle, evolvedAt } }
     petHidden: {
       lastDay: '',
       dayKey: '',
@@ -153,6 +163,8 @@ export function normalizeCyberState(raw) {
   if (raw.bag && typeof raw.bag === 'object') {
     const bx = Number(raw.bag.boxes);
     if (Number.isSafeInteger(bx) && bx >= 0) base.bag.boxes = bx;
+    const ls = Number(raw.bag.limitStones);
+    if (Number.isSafeInteger(ls) && ls >= 0) base.bag.limitStones = ls;
     const op = Number(raw.bag.opened);
     if (Number.isSafeInteger(op) && op >= 0) base.bag.opened = op;
     if (raw.bag.urDropAt && typeof raw.bag.urDropAt === 'object') {
@@ -162,6 +174,39 @@ export function normalizeCyberState(raw) {
     if (!base.bag.testBoxDone) {
       base.bag.boxes += 2;
       base.bag.testBoxDone = true;
+    }
+    base.bag.testStoneDone = raw.bag.testStoneDone === true;
+    if (!base.bag.testStoneDone) {
+      base.bag.limitStones += 1;
+      base.bag.testStoneDone = true;
+    }
+  }
+  if (raw.slot && typeof raw.slot === 'object') {
+    const en = Number(raw.slot.energy);
+    if (Number.isFinite(en) && en >= 0) base.slot.energy = Math.floor(en);
+    const fu = Number(raw.slot.feverUntil);
+    if (Number.isFinite(fu) && fu >= 0) base.slot.feverUntil = fu;
+    const w = Number(raw.slot.wins);
+    if (Number.isSafeInteger(w) && w >= 0) base.slot.wins = w;
+    const l = Number(raw.slot.losses);
+    if (Number.isSafeInteger(l) && l >= 0) base.slot.losses = l;
+    base.slot.testEnergyDone = raw.slot.testEnergyDone === true;
+    if (!base.slot.testEnergyDone) {
+      base.slot.energy += 200;
+      base.slot.testEnergyDone = true;
+    }
+  }
+  if (raw.breakthroughs && typeof raw.breakthroughs === 'object') {
+    for (const [k, v] of Object.entries(raw.breakthroughs)) {
+      if (v && typeof v === 'object' && Number.isFinite(v.mult) && v.mult >= 1 && v.mult <= 5) {
+        base.breakthroughs[k] = {
+          mult: Number(v.mult),
+          formId: String(v.formId || 'astral'),
+          formName: String(v.formName || '星穹神格全息态'),
+          formStyle: String(v.formStyle || 'astral'),
+          evolvedAt: Number(v.evolvedAt) || Date.now(),
+        };
+      }
     }
   }
   if (raw.petHidden && typeof raw.petHidden === 'object') {
@@ -215,6 +260,10 @@ export function initCyberFeatures(api) {
   const arenaBadge = document.getElementById('arenaBadge');
   const bagBtn = document.getElementById('bagButton');
   const bagBadge = document.getElementById('bagBadge');
+  const slotPill = document.getElementById('cyberSlotPill');
+  const slotPctEl = document.getElementById('cyberSlotPct');
+  const slotFillEl = document.getElementById('cyberSlotFill');
+  const slotFeverEl = document.getElementById('cyberSlotFever');
   const tickerEl = document.getElementById('cyberTicker');
   const toastHost = document.getElementById('cyberToastHost');
   const dialog = document.getElementById('dialog');
@@ -222,7 +271,7 @@ export function initCyberFeatures(api) {
 
   if (!switchBtn || !furnaceBtn || !arenaBtn || !dialog || !dialogBody) return null;
 
-  let activeModal = null; // 'switches' | 'furnace' | 'arena' | 'milestone' | 'bag' | null
+  let activeModal = null; // 'switches' | 'furnace' | 'arena' | 'milestone' | 'bag' | 'slot' | 'limitbreak' | null
   let selectedKeys = [];
   let furnaceTargetTier = 0; // 默认选 N 阶
   let furnaceBusy = false;
@@ -230,6 +279,8 @@ export function initCyberFeatures(api) {
   let showcaseExpanded = false;
   let boxSpinning = false;
   let lastBoxPrize = null;
+  let diceRolling = false;
+  let lastSlotOutcome = null;
   let lastArenaBattle = null;
   let statusTicker = 0;
   let tickerFeed = SIMULATED_LUCKY_FEED.map((item) => ({ ...item, likes: 12 + Math.floor(Math.random() * 48) }));
@@ -291,10 +342,41 @@ export function initCyberFeatures(api) {
     }
     if (bagBadge) {
       const pendingDaily = countPendingUrBoxes().total;
-      const totalBag = (cyber.bag?.boxes || 0) + pendingDaily;
+      const totalBag = (cyber.bag?.boxes || 0) + (cyber.bag?.limitStones || 0) + pendingDaily;
       bagBadge.textContent = String(totalBag);
       bagBadge.hidden = totalBag <= 0;
     }
+    if (slotPill) {
+      const energy = Math.floor(cyber.slot?.energy || 0);
+      const feverLeft = Math.max(0, (cyber.slot?.feverUntil || 0) - Date.now());
+      if (slotPctEl) slotPctEl.textContent = `${energy}%`;
+      if (slotFillEl) slotFillEl.style.width = `${Math.min(100, energy)}%`;
+      slotPill.classList.toggle('ready', energy >= 100);
+      slotPill.classList.toggle('fever', feverLeft > 0);
+      if (slotFeverEl) {
+        slotFeverEl.hidden = feverLeft <= 0;
+        if (feverLeft > 0) {
+          const sec = Math.ceil(feverLeft / 1000);
+          slotFeverEl.textContent = `🔥 双倍 ${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+        }
+      }
+    }
+  }
+
+  const FURNACE_ENERGY_BY_TIER = [5, 10, 25, 80, 200]; // N/R/SR/SSR/UR 炼出特效卡对应充能 %
+
+  function isFeverActive() {
+    const cyber = ensureCyber();
+    return (cyber.slot?.feverUntil || 0) > Date.now();
+  }
+
+  function addSlotEnergy(amount = 1) {
+    const add = Math.floor(Number(amount) || 0);
+    if (add <= 0) return;
+    const cyber = ensureCyber();
+    if (!cyber.slot) cyber.slot = { energy: 0, feverUntil: 0, wins: 0, losses: 0, testEnergyDone: true };
+    cyber.slot.energy = (cyber.slot.energy || 0) + add; // 累计无上限
+    syncToolbarState();
   }
 
   // ===== 1. 全服欧皇弹幕 + 吸欧气分红 =====
@@ -496,11 +578,12 @@ export function initCyberFeatures(api) {
     return { foil, block };
   }
 
-  // 自然开包 0.1% 极低“原生碎闪”异变
+  // 自然开包 0.1% 极低“原生碎闪”异变（欧气狂热期间翻倍为 0.2%）
   function rollNaturalShatter(person, key) {
     const cyber = ensureCyber();
     if (cyber.foils[key] === 'shatter') return null;
-    if (Math.random() >= 0.001) return null;
+    const rate = isFeverActive() ? 0.002 : 0.001;
+    if (Math.random() >= rate) return null;
     const block = mintShatterForCard(person, key);
     const serialNote = block ? ` · 防伪 ${formatBlockSerial(block)}` : '';
     showToast(`💎 天降异变！原生碎闪 [${TIER_NAMES[person.tier]}] ${api.nameOf(person)}${serialNote}`, 'foil');
@@ -664,9 +747,10 @@ export function initCyberFeatures(api) {
 
     const circleSvg = buildMagicCircleSvg(picks);
 
+    const feverMult = isFeverActive() ? 2 : 1;
     const oddsHtml = flameTier === 4
-      ? '<span>💎 碎闪卡包 1%（开出 UR 碎闪带链上唯一防伪编号）</span><span>💨 失败消失 99%</span>'
-      : '<span>💎 碎闪卡 3%</span><span>❖ 碎卡 7%</span><span>✦ 闪卡 8%</span><span>💨 失败消失 82%</span>';
+      ? `<span>💎 碎闪卡包 ${1 * feverMult}%（开出 UR 碎闪带链上唯一防伪编号）</span><span>💨 失败消失 ${100 - 1 * feverMult}%</span>`
+      : `<span>💎 碎闪卡 ${3 * feverMult}%</span><span>❖ 碎卡 ${7 * feverMult}%</span><span>✦ 闪卡 ${8 * feverMult}%</span><span>💨 失败消失 ${100 - 18 * feverMult}%</span>`;
 
     const tierTabsHtml = TIER_NAMES.map((name, idx) => `
       <button type="button" class="furnace-tier-btn${idx === flameTier ? ' active' : ''}" data-furnace-tier="${idx}">
@@ -830,11 +914,13 @@ export function initCyberFeatures(api) {
           boxes += 1;
         }
         const roll = Math.random() * 100;
+        const fMult = isFeverActive() ? 2 : 1;
         if (targetTier === 4) {
-          if (roll < 1) {
+          if (roll < 1 * fMult) {
             cyber.furnace.shatterPacks += 1;
             shatterPacks += 1;
             api.grantSpecificPack('shatter:1', 1);
+            addSlotEnergy(FURNACE_ENERGY_BY_TIER[4]);
           } else {
             cyber.furnace.fails += 1;
             fails += 1;
@@ -842,9 +928,9 @@ export function initCyberFeatures(api) {
           continue;
         }
         let wonFoil = null;
-        if (roll < 3) wonFoil = 'shatter';
-        else if (roll < 10) wonFoil = 'cracked';
-        else if (roll < 18) wonFoil = 'holo';
+        if (roll < 3 * fMult) wonFoil = 'shatter';
+        else if (roll < 10 * fMult) wonFoil = 'cracked';
+        else if (roll < 18 * fMult) wonFoil = 'holo';
 
         if (!wonFoil) {
           cyber.furnace.fails += 1;
@@ -853,6 +939,7 @@ export function initCyberFeatures(api) {
         }
 
         const forged = api.forgeCard(targetTier);
+        addSlotEnergy(FURNACE_ENERGY_BY_TIER[forged.person.tier] || 5);
         if (wonFoil === 'shatter') {
           mintShatterForCard(forged.person, forged.key);
           cyber.furnace.shatters += 1;
@@ -918,14 +1005,16 @@ export function initCyberFeatures(api) {
       }
 
       const roll = Math.random() * 100;
+      const fMult = isFeverActive() ? 2 : 1;
       if (inputTier === 4) {
-        if (roll < 1) {
+        if (roll < 1 * fMult) {
           cyber.furnace.shatterPacks += 1;
           api.grantSpecificPack('shatter:1', 1);
+          addSlotEnergy(FURNACE_ENERGY_BY_TIER[4]);
           api.storeSave();
           api.refreshViews();
           lastFurnaceResult = { kind: 'shatterPack', tier: 4 };
-          showToast('💎 神迹！5 张 UR 炼出「碎闪卡包 ×1」', 'foil');
+          showToast('💎 神迹！5 张 UR 炼出「碎闪卡包 ×1」（挂机仪充能 +200%）', 'foil');
           return { success: true, stamp: '💎 碎闪卡包降临！', fxTier: 4 };
         }
         cyber.furnace.fails += 1;
@@ -936,9 +1025,9 @@ export function initCyberFeatures(api) {
       }
 
       let wonFoil = null;
-      if (roll < 3) wonFoil = 'shatter';
-      else if (roll < 10) wonFoil = 'cracked';
-      else if (roll < 18) wonFoil = 'holo';
+      if (roll < 3 * fMult) wonFoil = 'shatter';
+      else if (roll < 10 * fMult) wonFoil = 'cracked';
+      else if (roll < 18 * fMult) wonFoil = 'holo';
 
       if (!wonFoil) {
         cyber.furnace.fails += 1;
@@ -949,6 +1038,7 @@ export function initCyberFeatures(api) {
       }
 
       const forged = api.forgeCard(inputTier);
+      addSlotEnergy(FURNACE_ENERGY_BY_TIER[forged.person.tier] || 5);
       let serial = '';
       if (wonFoil === 'shatter') {
         const blk = mintShatterForCard(forged.person, forged.key);
@@ -1504,6 +1594,18 @@ export function initCyberFeatures(api) {
               <button type="button" class="arc-btn ${tokens > 0 ? 'primary' : ''}" data-bag-open-forge>前往定向铸造 (${tokens})</button>
             </div>
           </div>
+          <div class="bag-item-card">
+            <div>
+              <div class="bag-item-head">
+                <strong>🌌 界限突破石</strong>
+                <span class="bag-item-count">×${cyber.bag.limitStones || 0}</span>
+              </div>
+              <small style="display:block;margin-top:6px;color:var(--arc-ink-2);font-size:12px;line-height:1.45;">仅限 <b>UR 碎闪卡</b>使用：将面板随机突破至 <b>1~5 倍</b>，并根据卡片信息二选一进化全新全息形象！</small>
+            </div>
+            <div class="bag-item-actions">
+              <button type="button" class="arc-btn ${(cyber.bag.limitStones || 0) > 0 ? 'seal' : ''}" data-bag-open-lb>UR 碎闪界限突破 (${cyber.bag.limitStones || 0})</button>
+            </div>
+          </div>
         </div>
         <div class="csgo-stage">
           <div class="csgo-pointer" aria-hidden="true"></div>
@@ -1742,6 +1844,16 @@ export function initCyberFeatures(api) {
     showToast('📸 已导出 UR 碎闪链上防伪分享图！', 'foil');
   }
 
+  slotPill?.addEventListener('click', () => {
+    if (api.navigationLocked()) return;
+    api.sfx('nav');
+    if (activeModal === 'slot' && dialog.open) {
+      dialog.close();
+      return;
+    }
+    renderSlotPanel();
+  });
+
   arenaBtn.addEventListener('click', () => {
     if (api.navigationLocked()) return;
     api.sfx('nav');
@@ -1749,6 +1861,31 @@ export function initCyberFeatures(api) {
   });
 
   dialogBody.addEventListener('click', (event) => {
+    const slotBet = event.target.closest('[data-slot-bet]');
+    if (slotBet) {
+      rollSlotDice(slotBet.dataset.slotBet);
+      return;
+    }
+    if (event.target.closest('[data-bag-open-lb]')) {
+      openLimitBreakModal();
+      return;
+    }
+    const lbPick = event.target.closest('[data-lb-pick-card]');
+    if (lbPick) {
+      api.sfx('tick');
+      openLimitBreakModal(lbPick.dataset.lbPickCard);
+      return;
+    }
+    const lbChoose = event.target.closest('[data-lb-choose-form]');
+    if (lbChoose) {
+      executeLimitBreak(lbChoose.dataset.lbCardKey, lbChoose.dataset.lbChooseForm);
+      return;
+    }
+    if (event.target.closest('[data-lb-back]')) {
+      api.sfx('tick');
+      openLimitBreakModal(null);
+      return;
+    }
     if (event.target.closest('[data-bag-open-box]')) {
       openMysteryBoxWithRoulette();
       return;
@@ -2858,6 +2995,391 @@ export function initCyberFeatures(api) {
     }, 500);
   }
 
+  // ===== 8. 时空挂机仪（充能老虎机条 + 摇骰子猜大小 59%/41% + 5分钟欧气狂热 + UR碎闪界限突破石） =====
+  const SLOT_ROLL_COST = 100;
+  const FEVER_DURATION_MS = 5 * 60 * 1000;
+  const DICE_FACES = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+  let slotRolling = false;
+  let pendingLbRoll = null;
+
+  function renderSlotPanel() {
+    const cyber = ensureCyber();
+    const energy = Math.floor(cyber.slot?.energy || 0);
+    const feverLeftMs = Math.max(0, (cyber.slot?.feverUntil || 0) - Date.now());
+    const feverActive = feverLeftMs > 0;
+    const canRoll = !slotRolling && energy >= SLOT_ROLL_COST;
+    const dieFace = lastSlotOutcome?.roll ? DICE_FACES[lastSlotOutcome.roll] : '🎲';
+
+    const feverBanner = feverActive
+      ? `<div class="slot-fever-banner" id="slotFeverBanner">🔥 欧气狂热时间生效中！全渠道特效/碎闪爆率 <b>×2</b> · 剩余 <b>${padClock(feverLeftMs / 1000)}</b></div>`
+      : '';
+
+    const outcomeHtml = lastSlotOutcome
+      ? `<div class="furnace-result ${lastSlotOutcome.win ? 'foil' : 'ash'}">
+          <strong>${lastSlotOutcome.win ? '🎉 猜中大胜！' : '💨 差一点点，未猜中'}（掷出 ${lastSlotOutcome.roll} 点 · ${lastSlotOutcome.roll >= 4 ? '大' : '小'}）</strong>
+          <div style="margin-top:4px;font-size:12.5px;">${api.safe(lastSlotOutcome.detail)}</div>
+        </div>`
+      : '';
+
+    const html = `
+      <div class="slot-wrap" data-cyber-panel="slot">
+        <div class="cyber-id-bar">
+          <span>⚡ 当前累计能量（无上限）</span>
+          <b id="slotModalEnergy">${energy}%</b>
+        </div>
+        ${feverBanner}
+        <div class="dice-stage">
+          <div class="dice-cube${slotRolling ? ' rolling' : ''}" id="slotDiceCube">${dieFace}</div>
+          <div class="slot-bet-meta">每次消耗 <b>${SLOT_ROLL_COST}%</b> 能量摇骰猜大小（小 1~3 / 大 4~6） · 胜率 <b>41%</b> / 败率 <b>59%</b></div>
+          <div class="slot-bet-row">
+            <button type="button" class="arc-btn primary" data-slot-bet="small" ${canRoll ? '' : 'disabled'}>${slotRolling ? '摇骰中…' : '押小 (1-3)'}</button>
+            <button type="button" class="arc-btn seal" data-slot-bet="big" ${canRoll ? '' : 'disabled'}>${slotRolling ? '摇骰中…' : '押大 (4-6)'}</button>
+          </div>
+        </div>
+        ${outcomeHtml}
+        <div class="cyber-status-card" style="font-size:12px;">
+          <div><b>充能规则</b>：每次抽卡 <b>+1%</b>；炼丹炼出特效卡按稀有度充能：N <b>+5%</b> / R <b>+10%</b> / SR <b>+25%</b> / SSR <b>+80%</b> / UR <b>+200%</b>，累计无上限。</div>
+          <div><b>猜中奖池</b>：1~3 个随机卡包 · 神秘道具盒子 ×1（进背包）· 5 分钟<b>「欧气狂热时间（双倍特效爆率）」</b>· 终极奖励<b>「🌌 界限突破石」</b>（仅限 UR 碎闪突破 1~5 倍面板与二选一全息进化）。</div>
+        </div>
+        <div class="furnace-dup-summary">
+          <span>摇骰战绩：<b>${cyber.slot?.wins || 0} 胜</b> / <b>${cyber.slot?.losses || 0} 负</b></span>
+          <span>背包界限突破石：<b>${cyber.bag?.limitStones || 0}</b> 颗</span>
+        </div>
+      </div>
+    `;
+
+    activeModal = 'slot';
+    dialog.classList.add('cyber-wide-dialog');
+    api.openDialog('🖥️ 时空挂机仪 · 充能老虎机', html);
+    syncToolbarState();
+  }
+
+  function rollSlotDice(bet) {
+    const cyber = ensureCyber();
+    if (slotRolling) return;
+    if ((cyber.slot?.energy || 0) < SLOT_ROLL_COST) {
+      showToast(`能量不足 ${SLOT_ROLL_COST}%，快去抽卡或炼丹充能吧！`);
+      return;
+    }
+
+    slotRolling = true;
+    cyber.slot.energy = Math.max(0, Math.floor(cyber.slot.energy - SLOT_ROLL_COST));
+
+    // 严格 41% 胜 / 59% 负，并反推匹配真实骰子点数
+    const win = Math.random() < 0.41;
+    const isBigOutcome = (bet === 'big' && win) || (bet === 'small' && !win);
+    const roll = isBigOutcome
+      ? 4 + Math.floor(Math.random() * 3)
+      : 1 + Math.floor(Math.random() * 3);
+
+    let detail = '能量化作时空涟漪消散了，再接再厉！';
+    let rewardTier = 0;
+    if (win) {
+      cyber.slot.wins = (cyber.slot.wins || 0) + 1;
+      const prizeRoll = Math.random();
+      if (prizeRoll < 0.10) {
+        cyber.bag.limitStones = (cyber.bag.limitStones || 0) + 1;
+        detail = '🌌 终极头奖！获得「界限突破石 ×1」（已存入背包，仅限 UR 碎闪使用）！';
+        rewardTier = 4;
+      } else if (prizeRoll < 0.30) {
+        const base = Math.max(Date.now(), cyber.slot.feverUntil || 0);
+        cyber.slot.feverUntil = base + FEVER_DURATION_MS;
+        detail = '🔥 触发 5 分钟「欧气狂热时间」！全渠道特效与碎闪爆率翻倍（×2）！';
+        rewardTier = 3;
+      } else if (prizeRoll < 0.58) {
+        cyber.bag.boxes = (cyber.bag.boxes || 0) + 1;
+        detail = '🎁 直接塞进背包「神秘道具盒子 ×1」，快去背包 CS:GO 开箱！';
+        rewardTier = 2;
+      } else {
+        const packCount = 1 + Math.floor(Math.random() * 3);
+        const granted = api.grantRandomPacks(packCount);
+        detail = `📦 爆出 ${packCount} 个随机卡包：${granted.names.join('、')}`;
+        rewardTier = 2;
+      }
+    } else {
+      cyber.slot.losses = (cyber.slot.losses || 0) + 1;
+    }
+
+    api.storeSave();
+    syncToolbarState();
+
+    // 播放骰子滚动动画
+    const cube = document.getElementById('slotDiceCube');
+    const energyEl = document.getElementById('slotModalEnergy');
+    if (energyEl) energyEl.textContent = `${Math.floor(cyber.slot.energy)}%`;
+    dialogBody.querySelectorAll('[data-slot-bet]').forEach((b) => { b.disabled = true; });
+
+    let ticks = 0;
+    const animTimer = setInterval(() => {
+      ticks += 1;
+      if (cube) {
+        cube.classList.add('rolling');
+        cube.textContent = DICE_FACES[1 + (ticks % 6)];
+      }
+      if (activeModal === 'slot' && dialog.open) api.sfx('tick');
+      if (ticks >= 10) {
+        clearInterval(animTimer);
+        slotRolling = false;
+        lastSlotOutcome = { win, roll, bet, detail };
+        if (win) {
+          api.playPackRewardFx(rewardTier, cube);
+          if (rewardTier === 4) showToast('🌌 终极出货！摇骰赢取「界限突破石 ×1」！', 'foil');
+          else if (rewardTier === 3) showToast('🔥 欧气狂热时间开启！5 分钟双倍特效爆率！', 'foil');
+          else showToast(`🎲 摇骰猜中！${detail}`);
+        } else {
+          showToast(`🎲 掷出 ${roll} 点（${roll >= 4 ? '大' : '小'}），未猜中`);
+        }
+        if (activeModal === 'slot' && dialog.open) renderSlotPanel();
+      }
+    }, 100);
+  }
+
+  function buildEvolutionChoices(person) {
+    const role = person.role || person.era || '传奇档案';
+    const attrs = Array.isArray(person.attributes) ? person.attributes : [];
+    const topAttr = attrs.slice().sort((a, b) => (b.score || 0) - (a.score || 0))[0]?.name || '全能';
+    const pName = api.nameOf(person);
+    return [
+      {
+        style: 'astral',
+        badge: '✦ 星穹神格全息',
+        formName: `星穹圣谕 · ${pName}`,
+        subtitle: `以「${role}」与极致「${topAttr}」凝铸金色星环与极光圣翼全息形态`,
+      },
+      {
+        style: 'cyber',
+        badge: '⚡ 量子霓虹全息',
+        formName: `量子超频 · ${pName}`,
+        subtitle: `将「${role}」与「${topAttr}」写入霓虹矩阵，觉醒赛博全息投影形态`,
+      },
+    ];
+  }
+
+  function paintBreakthroughPortrait(canvas, person, t = performance.now() / 1000) {
+    if (!canvas || !person) return;
+    const cyber = ensureCyber();
+    const key = `${person.id}:${person.age}`;
+    const style = canvas.dataset?.lbPreviewStyle || cyber.breakthroughs?.[key]?.style;
+    if (!style) return;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const w = canvas.width || 84;
+    const h = canvas.height || 44;
+
+    ctx.save();
+    if (style === 'astral') {
+      // 星穹神格全息：顶部极光光幕 + 旋转金色星环 + 星芒羽翼微粒
+      const aurora = ctx.createLinearGradient(0, 0, w, h * 0.65);
+      const shift = 0.5 + 0.5 * Math.sin(t * 2.2);
+      aurora.addColorStop(0, `rgba(255, 224, 128, ${(0.18 + shift * 0.14).toFixed(2)})`);
+      aurora.addColorStop(0.5, `rgba(176, 132, 255, ${(0.14 + (1 - shift) * 0.12).toFixed(2)})`);
+      aurora.addColorStop(1, 'rgba(90, 230, 255, 0.18)');
+      ctx.globalCompositeOperation = 'screen';
+      ctx.fillStyle = aurora;
+      ctx.fillRect(0, 0, w, h);
+
+      // 居中偏上星穹光环
+      ctx.strokeStyle = `rgba(255, 232, 138, ${(0.58 + 0.25 * Math.sin(t * 3.1)).toFixed(2)})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(w * 0.5, h * 0.44, w * 0.27, h * 0.18, Math.sin(t * 0.7) * 0.16, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 闪烁星芒点
+      for (let i = 0; i < 8; i++) {
+        const ang = t * 1.1 + i * (Math.PI / 4);
+        const sx = Math.round(w * 0.5 + Math.cos(ang) * (w * 0.36));
+        const sy = Math.round(h * 0.46 + Math.sin(ang) * (h * 0.32));
+        const alpha = 0.45 + 0.5 * Math.sin(t * 4.5 + i * 1.7);
+        ctx.fillStyle = i % 2 === 0 ? `rgba(255, 245, 190, ${alpha.toFixed(2)})` : `rgba(190, 235, 255, ${alpha.toFixed(2)})`;
+        ctx.fillRect(sx, sy, 1, 1);
+        if (alpha > 0.78) {
+          ctx.fillRect(sx - 1, sy, 3, 1);
+          ctx.fillRect(sx, sy - 1, 1, 3);
+        }
+      }
+      // 圣光金边
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.strokeStyle = 'rgba(255, 224, 122, 0.65)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(0.5, 0.5, w - 1, h - 1);
+    } else if (style === 'cyber') {
+      // 量子霓虹全息：青紫全息滤镜 + 动态扫描线 + 角落量子瞄准框
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0, 'rgba(38, 240, 255, 0.22)');
+      grad.addColorStop(0.5, 'rgba(182, 76, 255, 0.16)');
+      grad.addColorStop(1, 'rgba(255, 72, 186, 0.22)');
+      ctx.globalCompositeOperation = 'screen';
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // 动态全息扫描线
+      ctx.fillStyle = 'rgba(92, 248, 255, 0.14)';
+      const offset = Math.floor((t * 14) % 4);
+      for (let y = offset; y < h; y += 4) {
+        ctx.fillRect(0, y, w, 1);
+      }
+
+      // 脉冲能量扫描带
+      const beamY = Math.floor((t * 22) % (h + 8)) - 4;
+      ctx.fillStyle = 'rgba(142, 255, 255, 0.32)';
+      ctx.fillRect(0, beamY, w, 2);
+
+      // 浮空量子像素点
+      for (let i = 0; i < 7; i++) {
+        const qx = Math.floor(((i * 19 + t * 9) % (w - 4)) + 2);
+        const qy = Math.floor(h - ((t * 12 + i * 11) % h));
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(84, 255, 245, 0.85)' : 'rgba(255, 110, 225, 0.85)';
+        ctx.fillRect(qx, qy, 1, 2);
+      }
+
+      // 赛博四角取景框
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = 'rgba(80, 250, 255, 0.85)';
+      ctx.fillRect(1, 1, 6, 1); ctx.fillRect(1, 1, 1, 6);
+      ctx.fillRect(w - 7, 1, 6, 1); ctx.fillRect(w - 2, 1, 1, 6);
+      ctx.fillRect(1, h - 2, 6, 1); ctx.fillRect(1, h - 7, 1, 6);
+      ctx.fillRect(w - 7, h - 2, 6, 1); ctx.fillRect(w - 2, h - 7, 1, 6);
+    }
+    ctx.restore();
+  }
+
+  function openLimitBreakModal(selectedKey = null) {
+    const cyber = ensureCyber();
+    const stones = cyber.bag?.limitStones || 0;
+    const entries = getUrShatterEntries();
+
+    if (!entries.length) {
+      activeModal = 'limitbreak';
+      dialog.classList.add('cyber-wide-dialog');
+      api.openDialog('🌌 UR 碎闪 · 界限突破', `
+        <div class="cyber-panel">
+          <div class="cyber-id-bar"><span>持有界限突破石</span><b>${stones} 颗</b></div>
+          <p style="font-size:13px;color:var(--arc-ink-2);line-height:1.6;">
+            界限突破石<b>仅限 UR 碎闪卡</b>使用，但你当前尚未拥有 UR 碎闪卡。<br>
+            可以先在背包使用「💎 定向铸造碎闪资格」将一张 UR 卡铸造为 UR 碎闪，再来这里进行界限突破！
+          </p>
+        </div>
+      `);
+      return;
+    }
+
+    if (!selectedKey) {
+      pendingLbRoll = null;
+      const listHtml = entries.map(({ block, person }) => {
+        const existing = cyber.breakthroughs?.[block.cardKey];
+        return `<button type="button" class="furnace-pick" data-lb-pick-card="${api.safe(block.cardKey)}">
+          <span>💎 ${api.safe(api.nameOf(person))}</span>
+          <em>${existing ? `已突破 ×${existing.mult}` : '可突破'}</em>
+        </button>`;
+      }).join('');
+
+      activeModal = 'limitbreak';
+      dialog.classList.add('cyber-wide-dialog');
+      api.openDialog('🌌 UR 碎闪 · 选择界限突破对象', `
+        <div class="cyber-panel">
+          <div class="cyber-id-bar"><span>持有界限突破石</span><b>${stones} 颗</b></div>
+          <div style="font-size:12.5px;color:var(--arc-ink-2);">请选择一张 <b>UR 碎闪卡</b>，随机将面板强化至 <b>1.0x ~ 5.0x</b>，并二选一进化专属全息形象：</div>
+          <div class="milestone-forge-list">${listHtml}</div>
+        </div>
+      `);
+      return;
+    }
+
+    const entry = entries.find((e) => e.block.cardKey === selectedKey);
+    if (!entry) return openLimitBreakModal(null);
+
+    // 为该卡生成本次待确认的 1.0~5.0 倍随机面板倍率（保留 1 位小数）
+    if (!pendingLbRoll || pendingLbRoll.cardKey !== selectedKey) {
+      const mult = Number((1 + Math.random() * 4).toFixed(1));
+      pendingLbRoll = { cardKey: selectedKey, mult };
+    }
+    const mult = pendingLbRoll.mult;
+    const rawPerson = api.loadCollectedPerson(selectedKey);
+    const prevMult = Number(cyber.breakthroughs?.[selectedKey]?.mult || 1);
+    const baseScore = Math.max(1, Math.round(rawPerson.score / prevMult));
+    const nextScore = Math.max(1, Math.round(baseScore * mult));
+    const choices = buildEvolutionChoices(rawPerson);
+
+    const choicesHtml = choices.map((c) => `
+      <div class="lb-choice-card">
+        <canvas width="84" height="44" data-lb-preview-key="${api.safe(selectedKey)}" data-lb-preview-style="${c.style}"></canvas>
+        <div class="lb-choice-title">${c.badge} · ${api.safe(c.formName)}</div>
+        <div class="lb-choice-desc">${api.safe(c.subtitle)}</div>
+        <button type="button" class="arc-btn ${c.style === 'astral' ? 'seal' : 'primary'}" data-lb-choose-form="${c.style}" data-lb-card-key="${api.safe(selectedKey)}" ${stones > 0 ? '' : 'disabled'}>
+          ${stones > 0 ? '选择此全息形象并突破' : '界限突破石不足'}
+        </button>
+      </div>
+    `).join('');
+
+    activeModal = 'limitbreak';
+    dialog.classList.add('cyber-wide-dialog');
+    api.openDialog(`🌌 界限突破 · ${api.nameOf(rawPerson)}`, `
+      <div class="cyber-panel">
+        <div class="cyber-id-bar">
+          <span>本次随机面板倍率：<b>×${mult.toFixed(1)}</b>（总分 ${baseScore} → ${nextScore}）</span>
+          <span>剩余突破石 <b>${stones}</b> 颗</span>
+        </div>
+        <div style="font-size:12.5px;color:var(--arc-ink-2);">根据「${api.safe(api.nameOf(rawPerson))}」的档案特质生成了两种全新全息进化形态，请<b>二选一</b>完成界限突破（消耗 1 颗界限突破石）：</div>
+        <div class="lb-choice-grid">${choicesHtml}</div>
+        <div class="furnace-actions">
+          <button type="button" class="arc-btn" data-lb-back>← 重新选择 UR 碎闪卡</button>
+        </div>
+      </div>
+    `);
+
+    // 渲染两张实时全息预览画布
+    dialogBody.querySelectorAll('canvas[data-lb-preview-key]').forEach((c) => {
+      api.portrait(c, rawPerson);
+      paintBreakthroughPortrait(c, rawPerson, performance.now() / 1000);
+    });
+  }
+
+  function executeLimitBreak(cardKey, styleId) {
+    const cyber = ensureCyber();
+    if ((cyber.bag?.limitStones || 0) <= 0) {
+      showToast('界限突破石不足！可通过「时空挂机仪」摇骰子赢取。');
+      return;
+    }
+    if (cyber.foils[cardKey] !== 'shatter') {
+      showToast('界限突破石仅限 UR 碎闪卡使用！');
+      return;
+    }
+    const person = api.loadCollectedPerson(cardKey);
+    if (!person || person.tier !== 4) {
+      showToast('界限突破石仅限 UR 碎闪卡使用！');
+      return;
+    }
+
+    const mult = pendingLbRoll?.cardKey === cardKey
+      ? pendingLbRoll.mult
+      : Number((1 + Math.random() * 4).toFixed(1));
+    const choices = buildEvolutionChoices(person);
+    const chosen = choices.find((c) => c.style === styleId) || choices[0];
+
+    cyber.bag.limitStones = Math.max(0, cyber.bag.limitStones - 1);
+    if (!cyber.breakthroughs) cyber.breakthroughs = {};
+    cyber.breakthroughs[cardKey] = {
+      mult,
+      style: chosen.style,
+      formName: chosen.formName,
+      badge: chosen.badge,
+      at: Date.now(),
+    };
+    pendingLbRoll = null;
+
+    api.storeSave();
+    api.refreshViews();
+    syncToolbarState();
+    api.playPackRewardFx(4);
+    showToast(`🌌 界限突破成功！面板 ×${mult.toFixed(1)} · 进化为「${chosen.formName}」！`, 'foil');
+
+    dialog.close();
+    const updated = api.loadCollectedPerson(cardKey);
+    if (updated) api.revealNewCard(updated);
+  }
+
   // 后台定时巡检：每 2 秒同步体力/自动领包/欧皇弹幕轮换/三小只乱入调度
   syncToolbarState();
   renderTicker();
@@ -2888,6 +3410,17 @@ export function initCyberFeatures(api) {
       if (regenEl) {
         const { stamina, nextRegenMs } = syncArenaStamina(now);
         regenEl.textContent = stamina >= ARENA_MAX_STAMINA ? '次数已满' : `下次回复 ${padClock(nextRegenMs / 1000)}`;
+      }
+    }
+    if (activeModal === 'slot' && dialog.open) {
+      const feverEl = document.getElementById('slotFeverBanner');
+      if (feverEl) {
+        const leftMs = Math.max(0, (ensureCyber().slot?.feverUntil || 0) - now);
+        if (leftMs > 0) {
+          feverEl.innerHTML = `🔥 欧气狂热时间生效中！全渠道特效/碎闪爆率 <b>×2</b> · 剩余 <b>${padClock(leftMs / 1000)}</b>`;
+        } else {
+          renderSlotPanel();
+        }
       }
     }
   }, 2000);
@@ -2942,6 +3475,10 @@ export function initCyberFeatures(api) {
     spawnPetIntrusion,
     renderUrShowcase,
     renderBagPanel,
+    renderSlotPanel,
+    addSlotEnergy,
+    paintBreakthroughPortrait,
+    openLimitBreakModal,
     showChainCertificate,
     dispose: () => clearInterval(statusTicker),
   };

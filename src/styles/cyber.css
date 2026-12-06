@@ -2516,7 +2516,223 @@ dialog.cyber-wide-dialog {
   to { opacity: 0; transform: translate(-50%, -12px) scale(1.4); }
 }
 
+/* ===== 11. 时空挂机仪（充能老虎机条、摇骰猜大小、欧气狂热、界限突破） ===== */
+#homeView {
+  position: relative;
+}
+
+.cyber-slot-pill {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 30;
+  min-width: 118px;
+  padding: 6px 10px;
+  border-radius: 13px;
+  border: 1px solid var(--arc-gold-soft, #dcbd84);
+  background: rgba(251, 247, 238, 0.96);
+  color: var(--arc-ink, #221b25);
+  box-shadow: 0 6px 16px -10px rgba(42, 28, 16, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.cyber-slot-pill:hover {
+  transform: translateY(-1px);
+  border-color: var(--arc-gold, #96672c);
+}
+
+.cyber-slot-pill.ready {
+  border-color: var(--arc-seal, #8c2f26);
+  box-shadow: 0 0 14px rgba(214, 145, 32, 0.45);
+}
+
+.cyber-slot-pill.fever {
+  border-color: #d95b26;
+  background: linear-gradient(135deg, #fff6df, #fce4c4);
+  box-shadow: 0 0 16px rgba(240, 128, 36, 0.55);
+}
+
+.cyber-slot-pill .csp-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.cyber-slot-pill .csp-top em {
+  font-style: normal;
+  font-weight: 800;
+  color: var(--arc-gold, #96672c);
+  font-variant-numeric: tabular-nums;
+}
+
+.cyber-slot-pill .csp-bar {
+  display: block;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--arc-paper-2, #efe6d2);
+  overflow: hidden;
+}
+
+.cyber-slot-pill .csp-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #e5a94c, #d95b26, #a855f7);
+  transition: width 0.25s ease;
+}
+
+.cyber-slot-pill .csp-fever {
+  font-size: 10px;
+  font-weight: 800;
+  color: #b83222;
+  text-align: center;
+}
+
+.slot-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--arc-ink, #221b25);
+}
+
+.slot-fever-banner {
+  padding: 8px 12px;
+  border-radius: 11px;
+  background: linear-gradient(120deg, #fff1d0, #ffd9b8, #ffeeb8);
+  border: 1.5px solid #d96b27;
+  color: #7d2514;
+  font-size: 12.5px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.dice-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 18px 14px;
+  border-radius: 15px;
+  background: radial-gradient(circle at 50% 45%, #fffaf0 0%, var(--arc-paper, #f5eee1) 75%);
+  border: 1px solid var(--arc-gold-soft, #dcbd84);
+}
+
+.dice-cube {
+  width: 74px;
+  height: 74px;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #fffdf8, #f2e4c8);
+  border: 2px solid var(--arc-gold, #96672c);
+  box-shadow: 0 10px 22px -12px rgba(42, 28, 16, 0.45), inset 0 2px 4px #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 38px;
+  font-weight: 900;
+  color: var(--arc-seal, #8c2f26);
+}
+
+.dice-cube.rolling {
+  animation: diceSpinRoll 0.22s linear infinite;
+}
+
+@keyframes diceSpinRoll {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.12); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+
+.slot-bet-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.slot-bet-row .arc-btn {
+  height: 44px;
+  font-size: 14px;
+}
+
+.lb-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.lb-choice-card {
+  padding: 12px;
+  border-radius: 14px;
+  border: 1.5px solid var(--arc-gold-soft, #dcbd84);
+  background: var(--arc-paper, #f5eee1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.lb-choice-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--arc-seal, #8c2f26);
+  box-shadow: 0 10px 22px -12px rgba(140, 47, 38, 0.4);
+}
+
+.lb-choice-card canvas {
+  width: 100%;
+  max-width: 240px;
+  height: 126px;
+  border-radius: 10px;
+  border: 1.5px solid #dcbd84;
+  image-rendering: pixelated;
+}
+
+.lb-choice-card strong {
+  font-size: 13.5px;
+  color: var(--arc-ink, #221b25);
+}
+
+.lb-choice-card small {
+  font-size: 11.5px;
+  color: var(--arc-ink-2, #5c5460);
+  line-height: 1.4;
+}
+
+.lb-mult-banner {
+  margin: 4px 0 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: linear-gradient(120deg, #1b1428, #4d267a, #165e8a, #1b1428);
+  background-size: 240% 100%;
+  border: 1px solid #ffe27a;
+  color: #fff2b2;
+  font-size: 11px;
+  font-weight: 800;
+  text-align: center;
+  animation: cyberHoloShift 2.8s linear infinite;
+}
+
 @media (max-width: 560px) {
+  /* 0. 手机端角落时空挂机仪紧凑化 */
+  .cyber-slot-pill {
+    top: 8px;
+    right: 8px;
+    min-width: 92px;
+    padding: 4px 7px;
+  }
+  .cyber-slot-pill .csp-top {
+    font-size: 10px;
+  }
+  .lb-choice-grid {
+    grid-template-columns: 1fr;
+  }
   /* 1. 底栏 8 项主入口在手机竖屏保持一字排开不折行 */
   #sharedDock,
   .shared-dock {
