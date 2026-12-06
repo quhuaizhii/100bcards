@@ -4584,9 +4584,10 @@ function renderPerson(p,source,animate=false,cue=null){
   if(reveal&&p.tier)prepareCardBackArt();
   const portraitBox=card.querySelector('.portrait'),baseCanvas=portraitBox.querySelector('canvas');
   portrait(baseCanvas,p);
-  domI18n.text(byId('resultBackLabel'),source==='binder'?'返回图鉴':source==='gift'?'返回':'返回开包');
-  updateAgain(source);
-  ctaRow.hidden=source==='binder'||source==='gift'||batchOpening;
+      if(source==='furnace')domI18n.text(byId('resultBackLabel'),'返回炼丹炉');
+      else domI18n.text(byId('resultBackLabel'),source==='binder'?'返回图鉴':source==='gift'?'返回':'返回开包');
+      updateAgain(source);
+      ctaRow.hidden=source==='binder'||source==='furnace'||source==='gift'||batchOpening;
   paintBatchStop();
   card.inert=batchOpening;
   byId('favoriteButton').disabled=batchOpening;
@@ -5605,7 +5606,12 @@ byId('againButton').addEventListener('click',()=>advanceResult());
     if(e.detail&&performance.now()<blockClickUntil){e.preventDefault();e.stopImmediatePropagation();}
   },true);
 }
-byId('resultBack').addEventListener('click',()=>{sfx('nav');resultSource==='binder'?showBinder():prepareNext();});
+byId('resultBack').addEventListener('click',()=>{
+  sfx('nav');
+  if(resultSource==='furnace'){show('home');cyberController?.openFurnacePanel?.();}
+  else if(resultSource==='binder'){showBinder();}
+  else{prepareNext();}
+});
 byId('homeButton').addEventListener('click',()=>{if(navigationLocked()||screen==='home')return;sfx('nav');prepareNext();});
 byId('binderButton').addEventListener('click',()=>{
   if(navigationLocked()||screen==='binder')return;
@@ -7444,9 +7450,9 @@ var cyberController = initCyberFeatures({
     renderTray();
     if (screen === 'binder') renderBinder();
   },
-  openPersonByKey: (key) => {
+  openPersonByKey: (key, source = 'binder') => {
     const p = loadCollectedPerson(key);
-    if (p) renderPerson(p, 'binder', false);
+    if (p) renderPerson(p, source, false);
   },
 });
 void cyberController;

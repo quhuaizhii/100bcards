@@ -50,6 +50,7 @@ export function defaultCyberState() {
       autoClaimMarket: false,
       autoClaimSilent: false,
       showTicker: true,
+      enablePetIntrusion: true,
     },
     foils: {},
     chain: [],
@@ -98,6 +99,7 @@ export function normalizeCyberState(raw) {
     base.settings.autoClaimMarket = raw.settings.autoClaimMarket === true;
     base.settings.autoClaimSilent = raw.settings.autoClaimSilent === true;
     base.settings.showTicker = raw.settings.showTicker !== false;
+    base.settings.enablePetIntrusion = raw.settings.enablePetIntrusion !== false;
   }
   if (raw.foils && typeof raw.foils === 'object') {
     for (const [k, v] of Object.entries(raw.foils)) {
@@ -411,6 +413,19 @@ export function initCyberFeatures(api) {
             data-cyber-toggle="showTicker"
             aria-checked="${cyber.settings.showTicker}"
             aria-label="全服欧皇弹幕"></button>
+        </div>
+        <div class="cyber-switch-row">
+          <div class="cyber-switch-info">
+            <strong>三小只随机乱入互动（每小时 3 次）</strong>
+            <small>哈基米 / 做题🐲 / 大肥鱼每小时随机乱入 3 次，停留 2 分钟，鼠标摸头或拖拽互动满 5 次送随机礼物 🎁。</small>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex:none;">
+            <button type="button" class="arc-btn" data-pet-summon style="padding:5px 9px;font-size:11.5px;">🐾 召唤测试</button>
+            <button type="button" class="cyber-toggle" role="switch"
+              data-cyber-toggle="enablePetIntrusion"
+              aria-checked="${cyber.settings.enablePetIntrusion}"
+              aria-label="三小只随机乱入互动"></button>
+          </div>
         </div>
         <div class="cyber-status-card" id="cyberMarketStatus">
           <div>状态：<b>${cyber.settings.autoClaimMarket ? '巡检运行中' : '已暂停'}</b> · 累计自动领包 <b>${cyber.autoClaimCount}</b></div>
@@ -1836,11 +1851,17 @@ export function initCyberFeatures(api) {
       return;
     }
 
+    if (event.target.closest('[data-pet-summon]')) {
+      dialog.close();
+      spawnPetIntrusion();
+      return;
+    }
+
     const view = event.target.closest('[data-furnace-view]');
     if (view) {
       const key = view.dataset.furnaceView;
       dialog.close();
-      api.openPersonByKey(key);
+      api.openPersonByKey(key, 'furnace');
     }
   });
 
@@ -1932,13 +1953,246 @@ export function initCyberFeatures(api) {
     api.revealNewCard(person);
   }
 
-  // 后台定时巡检：每 2 秒同步体力/自动领包/欧皇弹幕轮换
+  // ===== 8. 三小只随机乱入互动（每小时随机 3 次，停留 2 分钟，仿 dsh-pet 摸头/拖拽送随机礼物） =====
+  const PET_ROSTER = [
+    {
+      id: 'hakimi',
+      name: '哈基米 🐱',
+      img: './assets/images/pet-hakimi.png',
+      greet: '顺手拍进来蹭点欧气！摸我或拎我玩 5 下就变出礼物 ✨',
+      pokes: ['诶嘿，手劲刚好，再摸一下！', '别光顾着撕卡包，也看看本喵嘛 ✨', '星星在发光，感觉要掉好东西了！'],
+      drags: ['哇！被拎起来啦，尾巴要晃晕了！', '放我下来，私藏礼物要抖出来啦！'],
+      bye: '好啦我去巡逻别的窗口咯，下回再带好东西来~',
+      ignored: '哼，两分钟都不理我，本喵先溜去吃小鱼干了！',
+    },
+    {
+      id: 'dragon',
+      name: '做题🐲',
+      img: './assets/images/pet-dragon.png',
+      greet: '呜…刚算完题头好痛，摸摸龙角陪我玩 5 下就分你礼物…',
+      pokes: ['唔…龙角不能乱捏啦！好吧再让你摸一下…', '题牌借你挡挡非气，快收好！', '感觉好多了，礼物正在打包中…'],
+      drags: ['呜哇不要拽着龙翅膀拎我啊！！', '救命！题牌要掉地上了！'],
+      bye: '礼物送完我回去赶工画图啦，有需要再喊我！',
+      ignored: '呜…都没人理小龙，抱着题牌灰溜溜飞走了…',
+    },
+    {
+      id: 'whale',
+      name: '大肥鱼 🐳',
+      img: './assets/images/pet-whale.png',
+      greet: '干饭路过！戳我或拎我玩 5 下，分你一碗私藏卡包 🍚',
+      pokes: ['嘿嘿，吃饱饱摸肚子最舒服啦！', '就一碗…不对，再多送你点好东西！', '鲸尾摇呀摇，欧气马上到 🐳'],
+      drags: ['哎呀碗里的米饭要撒啦！', '大肥鱼很沉的，居然真的拎起来了！'],
+      bye: '干完这碗继续去巡海咯，下次见~',
+      ignored: '饭都凉啦还不理我，大肥鱼先游走干饭去咯！',
+    },
+  ];
+
+  let activePet = null; // { el, timer, pet, interactions, endAt, claimed }
+  let petHourKey = '';
+  let petSchedule = [];
+
+  function ensurePetSchedule(now = Date.now()) {
+    const d = new Date(now);
+    const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}-${d.getHours()}`;
+    if (petHourKey === key) return;
+    petHourKey = key;
+    const hourStart = new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), 0, 0, 0).getTime();
+    // 在当前小时的 3 个 20 分钟区间各随机生成 1 个乱入时间点（共 3 次/小时）
+    petSchedule = [0, 1, 2].map((slot) => {
+      const slotStart = hourStart + slot * 20 * 60 * 1000;
+      const offset = Math.floor((2 + Math.random() * 16) * 60 * 1000);
+      const t = slotStart + offset;
+      return { time: t, fired: t < now };
+    });
+  }
+
+  function checkPetSchedule(now = Date.now()) {
+    const cyber = ensureCyber();
+    if (!cyber.settings.enablePetIntrusion || activePet) return;
+    ensurePetSchedule(now);
+    for (const item of petSchedule) {
+      if (!item.fired && now >= item.time) {
+        item.fired = true;
+        spawnPetIntrusion();
+        break;
+      }
+    }
+  }
+
+  function dismissPet(message) {
+    if (!activePet) return;
+    const { el, timer } = activePet;
+    clearInterval(timer);
+    if (message) {
+      const b = el.querySelector('.cyber-pet-bubble');
+      if (b) b.textContent = message;
+    }
+    activePet = null;
+    setTimeout(() => {
+      el.classList.add('leaving');
+      setTimeout(() => el.remove(), 380);
+    }, 900);
+  }
+
+  function claimPetGift() {
+    if (!activePet || activePet.claimed) return;
+    activePet.claimed = true;
+    const cyber = ensureCyber();
+    const r = Math.random() * 100;
+    let rewardText = '';
+    let fxTier = 2;
+    if (r < 15) {
+      if (!cyber.bag) cyber.bag = { boxes: 0, opened: 0, urDropAt: {}, testBoxDone: true };
+      cyber.bag.boxes += 1;
+      rewardText = '🎁 神秘道具盒子 ×1（已存入背包）';
+      fxTier = 4;
+    } else if (r < 35) {
+      api.grantSpecificPack('fxAll:1', 1);
+      rewardText = '✨ 全稀有度特效包 ×1';
+      fxTier = 3;
+    } else if (r < 65) {
+      const res = api.grantRandomPacks(2);
+      rewardText = `📦 随机卡包 ×2（${res.names.join('、')}）`;
+    } else {
+      const res = api.grantRandomPacks(1);
+      rewardText = `📦 随机卡包 ×1（${res.names.join('、')}）`;
+    }
+    api.storeSave();
+    syncToolbarState();
+    api.playPackRewardFx(fxTier, activePet.el);
+    showToast(`${activePet.pet.name} 送了你礼物：${rewardText}`, fxTier >= 3 ? 'foil' : '');
+    dismissPet(activePet.pet.bye);
+  }
+
+  function spawnPetIntrusion(forceId = null) {
+    if (activePet) return;
+    const pet = forceId
+      ? (PET_ROSTER.find((p) => p.id === forceId) || PET_ROSTER[0])
+      : PET_ROSTER[Math.floor(Math.random() * PET_ROSTER.length)];
+
+    const NEED = 5;
+    const DURATION_MS = 2 * 60 * 1000; // 停留 2 分钟
+    const endAt = Date.now() + DURATION_MS;
+
+    const el = document.createElement('div');
+    el.className = 'cyber-pet-stage';
+    el.id = 'cyberPetStage';
+    el.innerHTML = `
+      <div class="cyber-pet-bubble">${api.safe(pet.greet)}</div>
+      <div class="cyber-pet-avatar-wrap" title="点击摸头 / 按住拖拽互动">
+        <img class="cyber-pet-img" src="${pet.img}" alt="${api.safe(pet.name)}" draggable="false">
+      </div>
+      <div class="cyber-pet-hud">
+        <div class="cyber-pet-hud-top">
+          <strong>${api.safe(pet.name)} 乱入中</strong>
+          <span class="cyber-pet-clock">⏳ 02:00</span>
+        </div>
+        <div class="cyber-pet-bar"><i style="width:0%"></i></div>
+        <div class="cyber-pet-actions">
+          <button type="button" class="arc-btn" data-pet-poke>摸头互动 (0/${NEED})</button>
+          <button type="button" class="arc-btn seal" data-pet-claim hidden>🎁 收下礼物</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(el);
+    api.sfx('fav');
+
+    const state = { el, pet, interactions: 0, endAt, claimed: false, timer: 0 };
+    activePet = state;
+
+    const bubble = el.querySelector('.cyber-pet-bubble');
+    const avatarWrap = el.querySelector('.cyber-pet-avatar-wrap');
+    const barFill = el.querySelector('.cyber-pet-bar i');
+    const clockEl = el.querySelector('.cyber-pet-clock');
+    const pokeBtn = el.querySelector('[data-pet-poke]');
+    const claimBtn = el.querySelector('[data-pet-claim]');
+
+    function bumpInteraction(mode) {
+      if (!activePet || state.claimed) return;
+      state.interactions = Math.min(NEED, state.interactions + 1);
+      api.sfx('tick');
+      const lines = mode === 'drag' ? pet.drags : pet.pokes;
+      bubble.textContent = lines[Math.floor(Math.random() * lines.length)];
+      el.classList.remove('pet-poked');
+      void el.offsetWidth;
+      el.classList.add('pet-poked');
+      const heart = document.createElement('span');
+      heart.className = 'cyber-pet-heart';
+      heart.textContent = mode === 'drag' ? '✨' : '💛';
+      avatarWrap.appendChild(heart);
+      setTimeout(() => heart.remove(), 860);
+
+      const pct = Math.min(100, Math.round((state.interactions / NEED) * 100));
+      barFill.style.width = `${pct}%`;
+      pokeBtn.textContent = `摸头互动 (${state.interactions}/${NEED})`;
+      if (state.interactions >= NEED) {
+        pokeBtn.hidden = true;
+        claimBtn.hidden = false;
+        bubble.textContent = '互动满啦！快点「🎁 收下礼物」领走我的随机大礼！';
+      }
+    }
+
+    // 仿 dsh-pet 拖拽拎起 & 点击摸头
+    let dragging = false, moved = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
+    avatarWrap.addEventListener('pointerdown', (e) => {
+      dragging = true;
+      moved = false;
+      startX = e.clientX;
+      startY = e.clientY;
+      const rect = el.getBoundingClientRect();
+      origLeft = rect.left;
+      origTop = rect.top;
+      avatarWrap.setPointerCapture(e.pointerId);
+    });
+    avatarWrap.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (!moved && Math.hypot(dx, dy) > 8) {
+        moved = true;
+        el.classList.add('pet-dragging');
+        el.style.right = 'auto';
+        el.style.bottom = 'auto';
+      }
+      if (moved) {
+        const nx = Math.max(8, Math.min(window.innerWidth - 228, origLeft + dx));
+        const ny = Math.max(8, Math.min(window.innerHeight - 230, origTop + dy));
+        el.style.left = `${nx}px`;
+        el.style.top = `${ny}px`;
+      }
+    });
+    avatarWrap.addEventListener('pointerup', () => {
+      if (!dragging) return;
+      dragging = false;
+      el.classList.remove('pet-dragging');
+      bumpInteraction(moved ? 'drag' : 'poke');
+    });
+
+    pokeBtn.addEventListener('click', () => bumpInteraction('poke'));
+    claimBtn.addEventListener('click', () => claimPetGift());
+
+    state.timer = setInterval(() => {
+      const leftMs = state.endAt - Date.now();
+      if (leftMs <= 0) {
+        dismissPet(pet.ignored);
+        return;
+      }
+      const sec = Math.ceil(leftMs / 1000);
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      clockEl.textContent = `⏳ ${m}:${s}`;
+    }, 500);
+  }
+
+  // 后台定时巡检：每 2 秒同步体力/自动领包/欧皇弹幕轮换/三小只乱入调度
   syncToolbarState();
   renderTicker();
   runAutoClaimCheck();
+  ensurePetSchedule();
   statusTicker = setInterval(() => {
     runAutoClaimCheck();
     syncToolbarState();
+    checkPetSchedule();
     const now = Date.now();
     if (now - lastTickerRotate >= 18000) {
       tickerIndex = (tickerIndex + 1) % tickerFeed.length;
@@ -2010,6 +2264,8 @@ export function initCyberFeatures(api) {
     grantTrophyReward,
     syncCollectionMilestones,
     openMilestoneForgeModal,
+    openFurnacePanel: renderFurnacePanel,
+    spawnPetIntrusion,
     renderUrShowcase,
     renderBagPanel,
     showChainCertificate,
