@@ -349,6 +349,8 @@ export function initCyberFeatures(api) {
     if (slotPill) {
       const energy = Math.floor(cyber.slot?.energy || 0);
       const feverLeft = Math.max(0, (cyber.slot?.feverUntil || 0) - Date.now());
+      const glow = Math.min(1, energy / 350);
+      slotPill.style.setProperty('--energy-glow', glow.toFixed(2));
       if (slotPctEl) slotPctEl.textContent = `${energy}%`;
       if (slotFillEl) slotFillEl.style.width = `${Math.min(100, energy)}%`;
       slotPill.classList.toggle('ready', energy >= 100);
@@ -357,7 +359,7 @@ export function initCyberFeatures(api) {
         slotFeverEl.hidden = feverLeft <= 0;
         if (feverLeft > 0) {
           const sec = Math.ceil(feverLeft / 1000);
-          slotFeverEl.textContent = `🔥 双倍 ${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+          slotFeverEl.textContent = `🔥×2 ${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
         }
       }
     }
@@ -379,7 +381,9 @@ export function initCyberFeatures(api) {
     syncToolbarState();
   }
 
-  // ===== 1. 全服欧皇弹幕 + 吸欧气分红 =====
+  // ===== 1. 全服欧皇弹幕 + 吸欧气分红（联机房自动切换为真实玩家狗叫嘲讽速报） =====
+  let raceTickerOnly = false;
+
   function renderTicker() {
     if (!tickerEl) return;
     const cyber = ensureCyber();
@@ -387,21 +391,73 @@ export function initCyberFeatures(api) {
       tickerEl.hidden = true;
       return;
     }
+    if (!tickerFeed.length) {
+      tickerEl.hidden = true;
+      return;
+    }
     tickerEl.hidden = false;
     const item = tickerFeed[tickerIndex % tickerFeed.length];
     const claimed = cyber.ticker.claimedIds.includes(item.id);
     const btnLabel = claimed ? `已吸欧气 (${item.likes})` : `吸欧气 +1包`;
+    const tagText = item.tag || '欧皇速报';
+    const bodyHtml = item.customHtml
+      ? item.customHtml
+      : `<b>${api.safe(item.player)}</b> ${api.safe(item.mode)} <b>[${api.safe(item.tier)}] ${api.safe(item.card)}</b>`;
     tickerEl.innerHTML = `
       <div class="cyber-ticker-main">
-        <span class="cyber-ticker-tag">欧皇速报</span>
-        <span class="cyber-ticker-text"><b>${api.safe(item.player)}</b> ${api.safe(item.mode)} <b>[${api.safe(item.tier)}] ${api.safe(item.card)}</b></span>
+        <span class="cyber-ticker-tag">${api.safe(tagText)}</span>
+        <span class="cyber-ticker-text">${bodyHtml}</span>
       </div>
-      <button type="button" class="cyber-suck-btn" data-ticker-suck="${api.safe(item.id)}" ${claimed ? 'disabled' : ''}>${btnLabel}</button>
+      ${item.noSuck ? '' : `<button type="button" class="cyber-suck-btn" data-ticker-suck="${api.safe(item.id)}" ${claimed ? 'disabled' : ''}>${btnLabel}</button>`}
     `;
+  }
+
+  function setRaceTickerMode(roomId) {
+    raceTickerOnly = true;
+    tickerFeed.length = 0;
+    tickerFeed.push({
+      id: `race-intro-${roomId}`,
+      tag: '竞技狗叫台',
+      customHtml: `房 <b>#${api.safe(roomId)}</b> 全员新档开卷！谁先摸出第一张 UR 谁先狗叫，榜尾请自觉吃土 🐶`,
+      likes: 0,
+      noSuck: true,
+    });
+    tickerIndex = 0;
+    lastTickerRotate = Date.now();
+    renderTicker();
+  }
+
+  function pushLiveTickerEvent({ id, tag = '狗叫速报', html = '', text = '', noSuck = false }) {
+    const entry = {
+      id: id || `live-${Date.now()}-${Math.floor(Math.random() * 999)}`,
+      tag,
+      customHtml: html || api.safe(text),
+      likes: 1,
+      noSuck,
+    };
+    if (tickerFeed.some((x) => x.id === entry.id)) return;
+    // 收到第一条真实播报后清掉开场白
+    if (tickerFeed.length === 1 && tickerFeed[0].id.startsWith('race-intro-')) {
+      tickerFeed.length = 0;
+    }
+    tickerFeed.unshift(entry);
+    if (tickerFeed.length > 24) tickerFeed.length = 24;
+    tickerIndex = 0;
+    lastTickerRotate = Date.now();
+    renderTicker();
   }
 
   function announceLuckyPull(person, mode = '抽中') {
     if (!person || person.tier < 3) return;
+    if (raceTickerOnly) {
+      api.onRaceHighlight?.({
+        kind: mode.includes('碎闪') ? 'shatter' : person.tier === 4 ? 'ur' : 'ssr',
+        cardName: api.nameOf(person),
+        tier: TIER_NAMES[person.tier] || 'SSR',
+        mode,
+      });
+      return;
+    }
     const cyber = ensureCyber();
     const entry = {
       id: `self-${Date.now()}-${Math.floor(Math.random() * 999)}`,
@@ -3039,6 +3095,7 @@ export function initCyberFeatures(api) {
       <div class="tiger-slot-stage">
         <div class="tiger-cabinet-box${lastTigerResult?.win ? ' is-win' : ''}" id="tigerCabinetBox">
           <img class="tiger-cabinet-img" src="assets/images/tiger-slot-cabinet.png" alt="时空🐯机">
+          <img class="tiger-cabinet-img tiger-cabinet-img-lit" src="assets/images/tiger-slot-cabinet-lit.png" alt="" aria-hidden="true">
           <div class="tiger-marquee-glow" aria-hidden="true"></div>
           <div class="tiger-reels-window" id="tigerReelsWindow">
             <div class="tiger-payline" aria-hidden="true"></div>
@@ -3285,6 +3342,9 @@ export function initCyberFeatures(api) {
         cabinet?.classList.add('is-win');
         reelCols.forEach((c) => c.classList.add('is-win'));
         api.playPackRewardFx(rewardTier, cabinet);
+        if (raceTickerOnly) {
+          api.onRaceHighlight?.({ kind: 'slot', detail: reels[0]?.label || '大奖', tier: rewardTier === 4 ? 'UR' : 'SSR' });
+        }
         if (rewardTier === 4) showToast('🌌 终极 777！时空🐯机爆出「界限突破石 ×1」！', 'foil');
         else if (rewardTier === 3) showToast('🔥 欧气狂热时间开启！5 分钟双倍特效爆率！', 'foil');
         else showToast(`🐯 时空🐯机中奖！${detail}`);
@@ -3592,6 +3652,9 @@ export function initCyberFeatures(api) {
     api.refreshViews();
     syncToolbarState();
     api.playPackRewardFx(4);
+    if (raceTickerOnly) {
+      api.onRaceHighlight?.({ kind: 'lb', cardName: api.nameOf(person), detail: `×${mult.toFixed(1)}` });
+    }
     showToast(`🌌 界限突破成功！面板 ×${mult.toFixed(1)} · 进化为「${chosen.formName}」！`, 'foil');
 
     dialog.close();
@@ -3698,6 +3761,8 @@ export function initCyberFeatures(api) {
     addSlotEnergy,
     paintBreakthroughPortrait,
     openLimitBreakModal,
+    setRaceTickerMode,
+    pushLiveTickerEvent,
     showChainCertificate,
     dispose: () => clearInterval(statusTicker),
   };

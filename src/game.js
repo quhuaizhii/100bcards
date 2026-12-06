@@ -7476,6 +7476,9 @@ var cyberController = initCyberFeatures({
     const p = loadCollectedPerson(key);
     if (p) renderPerson(p, source, false);
   },
+  onRaceHighlight: (ev) => {
+    if (typeof raceController !== 'undefined') raceController?.broadcastTaunt?.(ev);
+  },
 });
 void cyberController;
 var raceController = initRaceRoom({
@@ -7488,6 +7491,8 @@ var raceController = initRaceRoom({
   sfx,
   openDialog,
   navigationLocked,
+  setRaceTickerMode: (rid) => cyberController?.setRaceTickerMode?.(rid),
+  pushLiveTickerEvent: (ev) => cyberController?.pushLiveTickerEvent?.(ev),
   showToast: (text) => {
     const host = document.getElementById('cyberToastHost');
     if (!host) return;

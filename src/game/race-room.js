@@ -54,6 +54,66 @@ export function initRaceRoom(api) {
   let activeInDialog = false;
   let heartbeatTimer = 0;
   let publishDebounce = 0;
+  let lastLeaderId = '';
+
+  const TAUNT_TEMPLATES = {
+    ur: [
+      (n, c) => `<b>${n}</b> 随手一发抽出 <b>[UR] ${c}</b>！就问在座各位酸不酸，还在抽 N 卡吃土吗？🐶`,
+      (n, c) => `<b>${n}</b> 狂犬式欧皇附体，直接抱走 <b>[UR] ${c}</b>！榜尾兄弟别哭，下把一定还黑 😈`,
+      (n, c) => `<b>${n}</b> 抽出 <b>[UR] ${c}</b> 并向全房发出刺耳狗叫：汪汪汪！你们手气怎么这么臭啊！`,
+    ],
+    ssr: [
+      (n, c) => `<b>${n}</b> 轻松摸出 <b>[SSR] ${c}</b>，顺手朝后面几位递了一张擦眼泪的纸巾 🧻`,
+      (n, c) => `<b>${n}</b> 喜提 <b>[SSR] ${c}</b>：“哎呀本来想随便抽抽的，怎么又出金了呀~” 🐶`,
+      (n, c) => `<b>${n}</b> 抽到 <b>[SSR] ${c}</b>！友情提示：再不发力今晚宵夜就归榜尾买单咯 😏`,
+    ],
+    shatter: [
+      (n, c) => `<b>${n}</b> 居然搞出 <b>💎 碎闪 ${c}</b>！强烈建议房内投票把这狗托踢出去！🚨`,
+      (n, c) => `<b>${n}</b> 亮出 <b>💎 碎闪 ${c}</b> 骑脸炫耀：这波闪瞎你们狗眼没？✨🐶`,
+    ],
+    slot: [
+      (n, d) => `<b>${n}</b> 在时空🐯机一发拉出 <b>「${d}」</b>！赌怪附体，建议直接查水表 🎰`,
+      (n, d) => `<b>${n}</b> 拉爆时空🐯机怒揽 <b>「${d}」</b>，嘴角已经咧到后脑勺了 😈`,
+    ],
+    lb: [
+      (n, c, d) => `<b>${n}</b> 把 <b>${c}</b> 界限突破到 <b>${d}</b> 倍面板！这还玩个锤子，直接投降吧 🌌`,
+    ],
+    overtake: [
+      (n, s) => `<b>${n}</b> 总分暴涨至 <b>${s}</b> 反超登顶！刚才第一名怎么突然哑巴不狗叫了？😏`,
+      (n, s) => `<b>${n}</b> 以 <b>${s}</b> 分一脚踹翻原榜一！快出来挨打，江山易主啦 👑🐶`,
+    ],
+  };
+
+  function pickTaunt(kind, name, cardOrDetail, extra = '') {
+    const list = TAUNT_TEMPLATES[kind] || TAUNT_TEMPLATES.ssr;
+    const fn = list[Math.floor(Math.random() * list.length)];
+    return fn(api.safe(name), api.safe(cardOrDetail || ''), api.safe(extra || ''));
+  }
+
+  function broadcastTaunt({ kind = 'ssr', cardName = '', detail = '', score = 0 }) {
+    if (!roomId) return;
+    const tagMap = {
+      ur: 'UR 狗叫',
+      ssr: '凡尔赛速报',
+      shatter: '狗托警报',
+      slot: '赌怪出货',
+      lb: '面板碾压',
+      overtake: '骑脸反超',
+    };
+    const payload = {
+      id: `taunt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      tag: tagMap[kind] || '狗叫速报',
+      html: kind === 'overtake'
+        ? pickTaunt('overtake', myNick(), String(score))
+        : kind === 'lb'
+          ? pickTaunt('lb', myNick(), cardName, detail)
+          : pickTaunt(kind, myNick(), cardName || detail),
+      from: myId(),
+      t: Date.now(),
+    };
+    api.pushLiveTickerEvent?.(payload);
+    mqtt?.publish(`${TOPIC_PREFIX}/${roomId}/_taunt`, payload, false);
+  }
 
   function myId() {
     return api.getPlayerId?.() || 'ARC-LOCAL';
@@ -346,6 +406,7 @@ export function initRaceRoom(api) {
   // 如果当前 URL 处于竞技房中，立即建连 MQTT 并开启实时同步
   if (roomId) {
     raceBtn?.classList.add('is-race-active');
+    api.setRaceTickerMode?.(roomId);
     const meData = computeMyMetrics();
     players.set(meData.id, meData);
     renderHud();
@@ -373,9 +434,19 @@ export function initRaceRoom(api) {
           } catch { /* ignore */ }
           return;
         }
+        if (topic.endsWith('/_taunt')) {
+          try {
+            const ev = JSON.parse(payload);
+            if (ev?.id && ev?.html) {
+              api.pushLiveTickerEvent?.(ev);
+            }
+          } catch { /* ignore */ }
+          return;
+        }
         try {
           const obj = JSON.parse(payload);
           if (!obj || !obj.id || typeof obj.score !== 'number') return;
+          const prevLeader = sortedPlayers()[0]?.id || '';
           players.set(String(obj.id), {
             id: String(obj.id),
             name: String(obj.name || obj.id).slice(0, 14),
@@ -387,6 +458,15 @@ export function initRaceRoom(api) {
             topCard: String(obj.topCard || '—').slice(0, 24),
             updatedAt: Number(obj.updatedAt || Date.now()),
           });
+          const nextLeader = sortedPlayers()[0];
+          if (nextLeader && nextLeader.score > 0 && players.size >= 2 && nextLeader.id !== prevLeader && nextLeader.id !== lastLeaderId) {
+            lastLeaderId = nextLeader.id;
+            api.pushLiveTickerEvent?.({
+              id: `lead-${nextLeader.id}-${nextLeader.score}`,
+              tag: '骑脸反超',
+              html: pickTaunt('overtake', nextLeader.name, String(nextLeader.score)),
+            });
+          }
           renderHud();
           if (activeInDialog && dialog.open) renderRaceDialog();
         } catch { /* ignore malformed */ }
@@ -403,6 +483,7 @@ export function initRaceRoom(api) {
     isActive: () => Boolean(roomId),
     roomId,
     publishScore,
+    broadcastTaunt,
     openDialog: renderRaceDialog,
     dispose: () => {
       clearInterval(heartbeatTimer);
