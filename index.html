@@ -9,6 +9,7 @@
 
 <link rel="stylesheet" href="./src/styles/game.css">
 <link rel="stylesheet" href="./src/styles/archive.css">
+<link rel="stylesheet" href="./src/styles/cyber.css">
 </head>
 <body>
 <canvas id="sky" aria-hidden="true"></canvas>
@@ -23,6 +24,8 @@
 <header class="topbar">
   <span></span>
   <nav class="tools" aria-label="游戏菜单">
+    <button type="button" class="cyber-tool-btn" id="furnaceButton" aria-label="赛博炼丹炉" title="赛博炼丹炉">🔥 炼丹炉</button>
+    <button type="button" class="cyber-tool-btn" id="cyberSwitchButton" aria-label="赛博功能开关" aria-pressed="false" title="赛博功能开关"><i class="cyber-dot" aria-hidden="true"></i>⚙️ 开关</button>
     <button class="icon-button" id="soundButton" aria-label="关闭音效" title="关闭音效"></button>
   </nav>
 </header>
@@ -131,6 +134,7 @@
   <div class="dialog-body" id="dialogBody"></div>
 </dialog>
 
+<div class="cyber-toast-host" id="cyberToastHost" aria-live="polite"></div>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

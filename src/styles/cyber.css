@@ -1,0 +1,465 @@
+/* 赛博扩展样式：功能开关面板、市场自动领包提示、赛博炼丹炉与闪卡异变特效 */
+
+.topbar .tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cyber-tool-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(18, 20, 34, 0.72);
+  color: #e9ecf8;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: transform 0.15s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.cyber-tool-btn:hover {
+  transform: translateY(-1px);
+  border-color: rgba(120, 220, 255, 0.55);
+  background: rgba(26, 30, 52, 0.88);
+}
+
+.cyber-tool-btn.is-active {
+  border-color: rgba(74, 242, 161, 0.75);
+  box-shadow: 0 0 14px rgba(74, 242, 161, 0.25);
+}
+
+.cyber-tool-btn .cyber-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4af2a1;
+  box-shadow: 0 0 8px #4af2a1;
+  display: none;
+}
+
+.cyber-tool-btn.is-active .cyber-dot {
+  display: inline-block;
+  animation: cyberPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes cyberPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.8); }
+}
+
+/* 浮动提示 Toast */
+.cyber-toast-host {
+  position: fixed;
+  top: 58px;
+  right: 16px;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+  max-width: min(320px, calc(100vw - 32px));
+}
+
+.cyber-toast {
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(105, 226, 255, 0.42);
+  background: rgba(14, 17, 30, 0.92);
+  color: #eef5ff;
+  font-size: 13px;
+  line-height: 1.45;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(10px);
+  animation: cyberToastIn 0.22s ease-out;
+}
+
+.cyber-toast.foil {
+  border-color: rgba(255, 118, 220, 0.7);
+  box-shadow: 0 0 22px rgba(255, 118, 220, 0.28);
+}
+
+@keyframes cyberToastIn {
+  from { opacity: 0; transform: translateY(-8px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* 功能开关面板 */
+.cyber-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: inherit;
+}
+
+.cyber-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.cyber-switch-info strong {
+  display: block;
+  font-size: 14px;
+  margin-bottom: 3px;
+}
+
+.cyber-switch-info small {
+  display: block;
+  font-size: 12px;
+  opacity: 0.72;
+  line-height: 1.4;
+}
+
+.cyber-toggle {
+  position: relative;
+  flex: 0 0 auto;
+  width: 46px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.12);
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.cyber-toggle::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.2s ease;
+}
+
+.cyber-toggle[aria-checked="true"] {
+  background: linear-gradient(135deg, #27d787, #0bb6c9);
+  border-color: rgba(74, 242, 161, 0.9);
+}
+
+.cyber-toggle[aria-checked="true"]::after {
+  transform: translateX(20px);
+}
+
+.cyber-status-card {
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1px dashed rgba(120, 210, 255, 0.35);
+  background: rgba(20, 32, 52, 0.35);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.cyber-log-list {
+  margin: 6px 0 0;
+  padding-left: 16px;
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+/* 赛博炼丹炉 */
+.furnace-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.furnace-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(114, 46, 209, 0.24), rgba(19, 194, 194, 0.18));
+  border: 1px solid rgba(168, 120, 255, 0.35);
+  font-size: 12.5px;
+}
+
+.furnace-pity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.furnace-pity-bar {
+  width: 82px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.furnace-pity-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #ff7a45, #ff4df0, #3ef0ff);
+  transition: width 0.25s ease;
+}
+
+.furnace-slots {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.furnace-slot {
+  min-height: 62px;
+  padding: 6px 5px;
+  border-radius: 10px;
+  border: 1px dashed rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.03);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 11px;
+  cursor: pointer;
+  color: inherit;
+  transition: border-color 0.18s ease, transform 0.15s ease;
+}
+
+.furnace-slot.filled {
+  border-style: solid;
+  border-color: rgba(130, 210, 255, 0.55);
+  background: rgba(88, 130, 255, 0.14);
+}
+
+.furnace-slot.filled:hover {
+  transform: translateY(-1px);
+  border-color: #ff6b81;
+}
+
+.furnace-slot b {
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  margin-bottom: 3px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.furnace-slot span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.25;
+}
+
+.furnace-odds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  opacity: 0.9;
+}
+
+.furnace-odds span {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.furnace-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.furnace-btn {
+  padding: 8px 13px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.15s ease, opacity 0.2s ease, box-shadow 0.2s ease;
+}
+
+.furnace-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.furnace-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.furnace-btn.ignite {
+  flex: 1 1 auto;
+  border-color: rgba(255, 128, 224, 0.75);
+  background: linear-gradient(135deg, #ff5f6d, #a83bff 55%, #00d2ff);
+  color: #fff;
+  box-shadow: 0 6px 20px rgba(168, 59, 255, 0.35);
+}
+
+.furnace-result {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(15, 18, 30, 0.65);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.furnace-result.boom {
+  border-color: rgba(255, 120, 80, 0.55);
+  background: rgba(80, 26, 20, 0.35);
+}
+
+.furnace-result.upgrade {
+  border-color: rgba(94, 214, 255, 0.65);
+  background: rgba(20, 56, 86, 0.38);
+}
+
+.furnace-result.foil {
+  border-color: rgba(255, 108, 232, 0.85);
+  background: linear-gradient(135deg, rgba(130, 30, 180, 0.35), rgba(16, 158, 198, 0.32));
+  box-shadow: 0 0 24px rgba(255, 108, 232, 0.26);
+}
+
+.furnace-pool {
+  max-height: 220px;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+  gap: 6px;
+  padding-right: 2px;
+}
+
+.furnace-pick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.furnace-pick.selected {
+  border-color: #4af2a1;
+  background: rgba(74, 242, 161, 0.16);
+}
+
+.furnace-pick em {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* ===== 闪卡异变视觉特效（图鉴 + 单卡详情通用） ===== */
+.cyber-foil-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  vertical-align: middle;
+}
+
+.cyber-foil-badge.holo {
+  background: linear-gradient(120deg, #ff7ce5, #7ceeff, #fff07c, #ff7ce5);
+  background-size: 220% 100%;
+  color: #161326;
+  animation: cyberHoloShift 3.2s linear infinite;
+}
+
+.cyber-foil-badge.glitch {
+  background: #141428;
+  color: #5cf7ff;
+  border: 1px solid #ff4df0;
+  text-shadow: -1px 0 #ff3b8d, 1px 0 #00f0ff;
+}
+
+.cyber-foil-holo {
+  position: relative;
+  box-shadow: 0 0 18px rgba(130, 232, 255, 0.32), 0 0 28px rgba(255, 118, 224, 0.22) !important;
+}
+
+.cyber-foil-holo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 118, 224, 0.22) 38%,
+    rgba(116, 244, 255, 0.26) 50%,
+    rgba(255, 240, 128, 0.2) 62%,
+    transparent 80%
+  );
+  background-size: 240% 240%;
+  mix-blend-mode: screen;
+  animation: cyberHoloShift 4.5s ease-in-out infinite;
+  z-index: 4;
+}
+
+.cyber-foil-glitch {
+  position: relative;
+  box-shadow: -2px 0 14px rgba(255, 59, 141, 0.35), 2px 0 14px rgba(0, 240, 255, 0.35) !important;
+}
+
+.cyber-foil-glitch::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 240, 255, 0.08) 0px,
+    rgba(0, 240, 255, 0.08) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+  animation: cyberGlitchFlicker 3.6s infinite;
+  z-index: 4;
+}
+
+@keyframes cyberHoloShift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes cyberGlitchFlicker {
+  0%, 92%, 100% { opacity: 0.45; transform: translateX(0); }
+  94% { opacity: 0.9; transform: translateX(-2px); }
+  96% { opacity: 0.8; transform: translateX(2px); }
+  98% { opacity: 0.55; transform: translateX(-1px); }
+}

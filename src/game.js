@@ -10,6 +10,7 @@ import { BIRTH_ANCHORS, FAMOUS_MERIT_BY_NAME, ATTRIBUTE_QUANTILES, LONGEVITY_IDS
 import { createLanguageLoader } from './i18n/loader.js';
 import { createSaveStorage } from './game/save-storage.js';
 import { encodeArchive, decodeArchive, ARCHIVE_FORMAT, ARCHIVE_VERSION } from './game/archive-code.js';
+import { defaultCyberState, normalizeCyberState, foilBadgeMarkup, foilClassName, initCyberFeatures } from './game/cyber-features.js';
 
 (async()=>{
 const olderEngine=typeof Array.prototype.findLast!=='function'||typeof Object.hasOwn!=='function';
@@ -3765,7 +3766,7 @@ function readUrPity(value,keys,gifted){
   const gifts=new Set(gifted);
   return keys.some(key=>!gifts.has(key)&&loadPerson(key).tier===4)?-1:0;
 }
-const freshSave=()=>({keys:[],favorites:[],pending:null,draws:0,sound:true,guideSeen:false,wishHistory:[],cardWishes:{},drama:dramaState(),packs:{'base:1':BASE_START},baseLimited:true,chests:0,pity:{off:false,boost:0},pitySR:{off:false,boost:0},urPity:0,currentPack:'base:1',market:null,gifted:[],pastLives:{},nameOverrides:{},freeUsed:[],giftDay:null,trophy:null,level:{lv:1,charge:0},parked:{}});
+const freshSave=()=>({keys:[],favorites:[],pending:null,draws:0,sound:true,guideSeen:false,wishHistory:[],cardWishes:{},drama:dramaState(),packs:{'base:1':BASE_START},baseLimited:true,chests:0,pity:{off:false,boost:0},pitySR:{off:false,boost:0},urPity:0,currentPack:'base:1',market:null,gifted:[],pastLives:{},nameOverrides:{},freeUsed:[],giftDay:null,trophy:null,level:{lv:1,charge:0},parked:{},cyber:defaultCyberState()});
 function normalizeSave(raw){
   const keys=Array.isArray(raw.keys)?[...new Set(raw.keys.filter(validKey))]:[];
   const present=new Set(keys);
@@ -3804,7 +3805,7 @@ function normalizeSave(raw){
       pending=null;
     }
   }
-  return {keys,favorites,wishHistory,cardWishes,pending,draws:Number.isSafeInteger(raw.draws)&&raw.draws>=0?raw.draws:0,sound:raw.sound!==false,guideSeen:raw.guideSeen===true,drama,packs,currentPack,market,gifted,pastLives,nameOverrides,freeUsed,giftDay,trophy,level,parked,baseLimited:true,chests:Number.isSafeInteger(raw.chests)&&raw.chests>=0?raw.chests:0,pity:readPity(raw.pity,.8,keys),pitySR:readPity(raw.pitySR,.5,keys),urPity};
+  return {keys,favorites,wishHistory,cardWishes,pending,draws:Number.isSafeInteger(raw.draws)&&raw.draws>=0?raw.draws:0,sound:raw.sound!==false,guideSeen:raw.guideSeen===true,drama,packs,currentPack,market,gifted,pastLives,nameOverrides,freeUsed,giftDay,trophy,level,parked,baseLimited:true,chests:Number.isSafeInteger(raw.chests)&&raw.chests>=0?raw.chests:0,pity:readPity(raw.pity,.8,keys),pitySR:readPity(raw.pitySR,.5,keys),urPity,cyber:normalizeCyberState(raw.cyber)};
 }
 const saveStorage=createSaveStorage(STORE,normalizeSave,freshSave);
 let save=saveStorage.load();
@@ -4548,10 +4549,11 @@ function renderPerson(p,source,animate=false,cue=null){
   const origin=birthplaceMarkup(p)+(p.era?` · <span>${safe(p.era)}</span>`:'');
   const role=p.role?' · '+safe(p.role):'';
   const grade=RARITIES[p.tier].key;
+  const cyberFoil=save.cyber?.foils?.[personKey(p)]||null;
   cardStage.className='card-stage '+grade+(reveal?'':' lit')+(quick?' batch-rarity':'');
-  card.className=`card rarity-frame ${grade}${reveal?' hold':''}${quick?' batch-flip':''}`;
+  card.className=`card rarity-frame ${grade}${foilClassName(cyberFoil)}${reveal?' hold':''}${quick?' batch-flip':''}`;
   renderCardStack(source==='home'&&revealTotal>1?revealTotal:0,reveal);
-  domI18n.html(card,`<div class="card-body">${[1,2,3].map(z=>`<i class="edge" style="--z:-${z}px"></i>`).join('')}${reveal&&p.tier?'<div class="card-back" aria-hidden="true"></div>':''}<div class="card-inner">${reveal&&p.tier===4?'<div class="foil-skin" aria-hidden="true"><i></i></div>':''}${p.tier===3?`<div class="twinkles" aria-hidden="true">${'<i></i>'.repeat(11)}</div>`:''}${p.tier===4?`<div class="ur-motes" aria-hidden="true">${UR_MOTES}</div>`:''}<div class="portrait"><canvas width="672" height="352" aria-hidden="true"></canvas><div class="portrait-meta">${serial(p)}</div></div>
+  domI18n.html(card,`<div class="card-body">${[1,2,3].map(z=>`<i class="edge" style="--z:-${z}px"></i>`).join('')}${reveal&&p.tier?'<div class="card-back" aria-hidden="true"></div>':''}<div class="card-inner">${reveal&&p.tier===4?'<div class="foil-skin" aria-hidden="true"><i></i></div>':''}${p.tier===3?`<div class="twinkles" aria-hidden="true">${'<i></i>'.repeat(11)}</div>`:''}${p.tier===4?`<div class="ur-motes" aria-hidden="true">${UR_MOTES}</div>`:''}<div class="portrait"><canvas width="672" height="352" aria-hidden="true"></canvas><div class="portrait-meta">${serial(p)}${foilBadgeMarkup(cyberFoil)}</div></div>
     <div class="record"><div class="record-content"><div class="name-row"><span class="rarity name-grade ${grade}">${grade}</span><h2 id="personName" tabindex="-1">${safe(nameOf(p))}</h2><span class="card-score" aria-label="${p.score} 分">${p.score}</span></div><p class="origin"><span>${birthLabel(p)}出生</span> · ${origin}<br>${calendar(p.year)} · ${p.female?'女':'男'}${role}</p>
     <dl class="life"><div><dt>抽到时</dt><dd>${formatAge(p.age)}</dd></div><div><dt>还能活</dt><dd>${lifeKnown?ageApprox+formatRemaining(p.remaining):'—'}</dd></div><div class="life-span ${lifeTier?'rare-life '+lifeRarity:''}"><dt><button type="button" class="life-rank-trigger" data-life-rank aria-label="一生寿命，查看寿命排名">一生寿命${badge(lifeTier)}</button></dt><dd>${lifeKnown?ageApprox+formatAge(p.life):'未详'}</dd></div></dl>
     ${lifeKnown?`<div class="life-line ${lifeTier?lifeRarity:''}" role="progressbar" aria-label="已度过的寿命" aria-valuenow="${Math.round(100*p.age/p.life)}"><i style="width:${(100*p.age/p.life).toFixed(2)}%"></i></div>`: ''}
@@ -5332,11 +5334,12 @@ function renderBinder(){
   const start=binderPage*BINDER_PAGE,people=ordered.slice(start,start+BINDER_PAGE).map(loadCollectedPerson);
   domI18n.html(list,people.map((p,i)=>{
     const key=personKey(p),active=favored.has(key);
+    const foil=save.cyber?.foils?.[key]||null;
     const label=active?'取消收藏':'收藏档案';
-    return `<article class="binder-card rarity-frame ${RARITIES[p.tier].key}" style="--i:${Math.min(i,12)}">
+    return `<article class="binder-card rarity-frame ${RARITIES[p.tier].key}${foilClassName(foil)}" style="--i:${Math.min(i,12)}">
       <button type="button" class="binder-open" data-person="${key}">
         <span class="thumb"><canvas width="336" height="176" aria-hidden="true"></canvas></span>
-        <span class="binder-meta"><strong>${safe(nameOf(p))}</strong><small>${birthplaceMarkup(p)} · <span>${Math.floor(p.age/12)||p.age}${p.age>=12?'岁':'个月'}</span></small></span>
+        <span class="binder-meta"><strong>${safe(nameOf(p))}${foilBadgeMarkup(foil)}</strong><small>${birthplaceMarkup(p)} · <span>${Math.floor(p.age/12)||p.age}${p.age>=12?'岁':'个月'}</span></small></span>
       </button>
       <div class="portrait-meta binder-portrait-meta">${serial(p)}${cardGrade(p,key)}</div>
       <button type="button" class="binder-favorite favorite" data-favorite="${key}" aria-pressed="${active}" aria-label="${label}" title="${label}">${icon('heart')}</button>
@@ -7022,6 +7025,106 @@ catch(error){
 paintLangButton();
 fitTitle();
 fitDock();
+
+// 初始化赛博扩展（功能开关面板、市场倒计时自动领包、赛博炼丹炉）
+initCyberFeatures({
+  getSave: () => save,
+  storeSave,
+  sfx,
+  safe,
+  nameOf,
+  openDialog,
+  navigationLocked,
+  loadCollectedPerson,
+  gainExp: (tier) => { gainExp(tier); levelShown.lv = save.level.lv; levelShown.charge = save.level.charge; levelShown.tints = (save.level.tints ?? []).slice(); renderLevel(); },
+  getMarketTiming: () => {
+    const now = Date.now(), m = marketState(now);
+    const shelfEnd = (shelfSlot(now) + 1) * SHELF_INTERVAL;
+    return { shelfLeftMs: Math.max(0, shelfEnd - now), baseLeftMs: Math.max(0, baseLeft(m)) };
+  },
+  autoClaimMarketPacks: () => {
+    const now = Date.now(), m = marketState(now);
+    let totalPacks = 0;
+    const details = [];
+    if (!goldTaken(m)) {
+      m.goldClaimLevel = goldNeed(m);
+      save.packs[MARKET_FREE] = (save.packs[MARKET_FREE] ?? 0) + 1;
+      totalPacks += 1;
+      details.push(packKind(MARKET_FREE).name);
+      trophyBump('market');
+    }
+    if (!baseLeft(m)) {
+      m.baseAt = now;
+      save.packs[BASE_GIFT] = (save.packs[BASE_GIFT] ?? 0) + BASE_GIFT_N;
+      totalPacks += BASE_GIFT_N;
+      details.push(`${packKind(BASE_GIFT).name}×${BASE_GIFT_N}`);
+      trophyBump('market');
+    }
+    let shelfCount = 0;
+    m.offers.forEach((key, i) => {
+      if (!key || m.claimed.includes(i)) return;
+      m.claimed.push(i);
+      const k = key.split(':')[0];
+      if ((k === 'past' || k === 'namesake') && !save.freeUsed.includes(k)) save.freeUsed.push(k);
+      save.packs[key] = (save.packs[key] ?? 0) + 1;
+      totalPacks += 1;
+      shelfCount += 1;
+      trophyBump('market');
+    });
+    if (shelfCount > 0) details.push(`货架卡包×${shelfCount}`);
+    if (totalPacks > 0) {
+      storeSave();
+      renderTray();
+      syncCurrentPack();
+      updateMarketDot();
+      if (screen === 'market') renderMarket(m);
+    }
+    return { totalPacks, details };
+  },
+  removeCards: (keysToRemove) => {
+    const drop = new Set(keysToRemove);
+    save.keys = save.keys.filter((k) => !drop.has(k));
+    if (save.cyber?.foils) {
+      for (const k of drop) delete save.cyber.foils[k];
+    }
+  },
+  forgeCard: (targetTier) => {
+    const tier = Math.max(0, Math.min(4, targetTier | 0));
+    let person = null;
+    if (tier === 4) {
+      person = drawHistoricalUR(ownedHistoricalStages(save.keys));
+    }
+    if (!person) {
+      const block = GIFT_BLOCKS.find(([t]) => t === tier);
+      for (let n = 0; n < 8000; n++) {
+        const id = block ? giftId(giftSlotAt(tier, Math.random())) : 1 + Math.floor(Math.random() * TOTAL);
+        const identity = identityOf(id);
+        if (identity.historical && tier < 4) continue;
+        const ages = block ? [0.3, 0.5, 0.7, 0.9].map((f) => Math.floor(identity.maxAge * f)) : [Math.floor(Math.random() * (identity.maxAge + 1))];
+        for (const age of ages) {
+          const p = snapshot(identity, age);
+          if (p.tier === tier && !save.keys.includes(personKey(p))) { person = p; break; }
+        }
+        if (person) break;
+      }
+    }
+    if (!person) person = drawFromPack('base:1').person;
+    const key = personKey(person);
+    if (!save.keys.includes(key)) save.keys.push(key);
+    return { key, person };
+  },
+  refreshViews: () => {
+    counters();
+    renderLevel();
+    renderTray();
+    if (screen === 'binder') renderBinder();
+  },
+  openPersonByKey: (key) => {
+    const p = loadCollectedPerson(key);
+    if (p) renderPerson(p, 'binder', false);
+  },
+});
+
 window.requestIdleCallback?.(prepareCardBackArt);
 
 })();
