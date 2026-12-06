@@ -22,13 +22,13 @@
 
 ## 游戏截图
 
-| 开包首页 | 人物档案 |
+| 开包首页（迷你虎机 · 定制高阶包 · 折扇连开） | 时空🐯机 & 能量梭哈猜大小 |
 | :---: | :---: |
-| ![开包首页：等级、基础包与卡包库存](docs/screenshots/home.png) | ![人物档案：人物信息、愿望、属性与天赋](docs/screenshots/character.png) |
+| ![开包首页：迷你虎机、定制高阶卡包、折扇连开与右侧快捷栏](docs/screenshots/home.png) | ![时空🐯机：复古跑马灯机身、拉杆三轴滚轮与高阶卡包奖池](docs/screenshots/slot.png) |
 
-| 图鉴收藏 | 卡包市场 |
+| 赛博炼丹炉（九龙仙鼎 · 五阶丹火） | UR 碎闪殿堂展柜（5 槽位 · 五色词条） |
 | :---: | :---: |
-| ![图鉴收藏：人物卡片、稀有度筛选与收藏](docs/screenshots/collection.png) | ![卡包市场：免费卡包与各类卡包货架](docs/screenshots/market.png) |
+| ![赛博炼丹炉：九龙鎏金仙鼎、魔法阵与多炉连炼](docs/screenshots/furnace.png) | ![UR 碎闪殿堂展柜：5 个自由装配生效槽位与五色词条系统](docs/screenshots/showcase.png) |
 
 ## 本地运行
 

@@ -2671,11 +2671,11 @@ dialog.cyber-wide-dialog {
 }
 
 .mini-slot-badge {
-  position: absolute;
-  top: -3px;
-  right: 1px;
-  z-index: 6;
-  padding: 1px 5px;
+  position: static;
+  margin-top: 2px;
+  align-self: center;
+  text-align: center;
+  padding: 1px 6px;
   border-radius: 999px;
   font-style: normal;
   font-size: 9.5px;
@@ -4792,7 +4792,8 @@ dialog.cyber-wide-dialog {
 
 @media (max-width: 560px) {
   .tray-row-line {
-    grid-template-columns: 48px minmax(0, 1fr) 48px;
+    grid-template-columns: 48px minmax(0, auto) 48px;
+    justify-content: center;
     gap: 4px;
   }
   .tray-row-line > .tray-shell-apex {

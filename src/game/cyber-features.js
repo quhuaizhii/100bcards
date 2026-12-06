@@ -2951,6 +2951,7 @@ export function initCyberFeatures(api) {
     const { el } = state;
     clearInterval(state.timer);
     clearInterval(state.aiTimer);
+    clearTimeout(state.skinTimer);
     activePet = null;
 
     const bubble = el.querySelector('.cyber-pet-bubble');
@@ -3053,6 +3054,7 @@ export function initCyberFeatures(api) {
       if (!forceId) return;
       clearInterval(activePet.timer);
       clearInterval(activePet.aiTimer);
+      clearTimeout(activePet.skinTimer);
       activePet.el.remove();
       activePet = null;
       repairAllVandalized(true);
@@ -3102,7 +3104,7 @@ export function initCyberFeatures(api) {
     document.body.appendChild(el);
     api.sfx('fav');
 
-    const state = { el, pet, skinIdx: 0, clickCount: 0, interactions: 0, endAt, claimed: false, dragging: false, timer: 0, aiTimer: 0 };
+    const state = { el, pet, skinIdx: 0, clickCount: 0, interactions: 0, endAt, claimed: false, dragging: false, timer: 0, aiTimer: 0, skinTimer: 0 };
     activePet = state;
 
     const bubble = el.querySelector('.cyber-pet-bubble');
@@ -3314,6 +3316,21 @@ export function initCyberFeatures(api) {
     // 进场后 1.1 秒立刻开始第一波捣蛋，之后每 2.2 秒高频折腾！
     setTimeout(runAutonomousBehavior, 1100);
     state.aiTimer = setInterval(runAutonomousBehavior, 2200);
+
+    // 三小只在 3~10 秒内随机自动切换自己的形象图
+    function scheduleRandomSkinSwap() {
+      if (activePet !== state || state.claimed || pet.images.length <= 1) return;
+      const delayMs = 3000 + Math.floor(Math.random() * 7000);
+      state.skinTimer = setTimeout(() => {
+        if (activePet !== state || state.claimed) return;
+        let nextIdx = Math.floor(Math.random() * pet.images.length);
+        if (nextIdx === state.skinIdx) nextIdx = (state.skinIdx + 1) % pet.images.length;
+        state.skinIdx = nextIdx;
+        if (imgEl) imgEl.src = pet.images[state.skinIdx];
+        scheduleRandomSkinSwap();
+      }, delayMs);
+    }
+    scheduleRandomSkinSwap();
 
     function bumpInteraction(mode) {
       if (activePet !== state || state.claimed) return;
